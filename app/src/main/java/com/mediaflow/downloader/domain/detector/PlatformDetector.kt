@@ -86,14 +86,19 @@ class DefaultPlatformDetector : PlatformDetector {
                 )
             }
 
-            host.contains("instagram.com") || host.contains("instagr.am") -> {
-                val mediaId = com.mediaflow.downloader.platform.instagram.InstagramUrlHandler.extractShortcode(normalized)
-                    ?: com.mediaflow.downloader.platform.instagram.InstagramUrlHandler.extractStoryInfo(normalized)?.username
+            host == "instagram.com" || host.endsWith(".instagram.com") ||
+                host == "instagr.am" || host.endsWith(".instagr.am") ||
+                host == "ddinstagram.com" || host.endsWith(".ddinstagram.com") -> {
+                val instagramUrl = com.mediaflow.downloader.platform.instagram.InstagramUrlHandler.normalizeUrl(normalized)
+                val shortcode = com.mediaflow.downloader.platform.instagram.InstagramUrlHandler.extractShortcode(instagramUrl)
+                val story = com.mediaflow.downloader.platform.instagram.InstagramUrlHandler.extractStoryInfo(instagramUrl)
+                val mediaId = shortcode ?: story?.username
                 DetectionResult(
                     platform = Platform.INSTAGRAM,
-                    normalizedUrl = normalized,
-                    isValid = true,
-                    mediaId = mediaId
+                    normalizedUrl = instagramUrl,
+                    isValid = mediaId != null,
+                    mediaId = mediaId,
+                    errorMessage = if (mediaId == null) "This is not a direct Instagram post, reel, photo, or story link." else null
                 )
             }
 

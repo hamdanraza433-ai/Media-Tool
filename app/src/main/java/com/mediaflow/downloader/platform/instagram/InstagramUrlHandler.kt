@@ -21,92 +21,85 @@ object InstagramUrlHandler {
 
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
+    private val INSTAGRAM_HOSTS = setOf(
+        "instagram.com", "www.instagram.com", "m.instagram.com", "l.instagram.com",
+        "instagr.am", "www.instagr.am"
+    )
+
     private val SHORTCODE_REGEX = Regex(
-        """/(?:p|reel|reels|tv|share/reel|share/p)/([a-zA-Z0-9_-]+)""",
+        """/(?:share/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)""",
         RegexOption.IGNORE_CASE
     )
 
     private val STORY_REGEX = Regex(
-        """/stories/(?:highlights/)?([a-zA-Z0-9_.]+)(?:/([0-9]+))?""",
+        """/stories/(?:highlights/)?([A-Za-z0-9_.]+)(?:/([0-9]+))?""",
         RegexOption.IGNORE_CASE
     )
 
-    fun canHandle(url: String): Boolean {
-        val lower = url.lowercase().trim()
-        return lower.contains("instagram.com") || lower.contains("instagr.am") || lower.contains("ddinstagram.com")
+    private val TRACKED_QUERY_KEYS = setOf(
+        "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+        "igsh", "igshid", "fbclid", "ref", "mibextid", "rdid", "t",
+        "__coig_restricted", "img_index"
+    )
+
+    fun extractUrlFromText(text: String): String? {
+        val trimmed = text.trim()
+        if (trimmed.isBlank()) return null
+
+        val httpMatch = Regex("https?://[^\\s<>\\\"{}|\\\\^`]+", RegexOption.IGNORE_CASE).find(trimmed)
+        if (httpMatch != null) {
+            val candidate = httpMatch.value.trimEnd('.', ',', ';', ')', ']', '}', '!')
+            if (canHandle(candidate)) return normalizeUrlDirect(candidate)
+        }
+
+        val bareMatch = Regex("(?:www\\.)?(?:instagram\\.com|instagr\\.am)/[^\\s<>\\\"{}|\\\\^`]+", RegexOption.IGNORE_CASE).find(trimmed)
+        if (bareMatch != null) {
+            val candidate = bareMatch.value.trimEnd('.', ',', ';', ')', ']', '}', '!')
+            if (canHandle(candidate)) return normalizeUrlDirect(candidate)
+        }
+
+        return null
     }
 
-    /**
-     * Normalizes an Instagram URL:
-     * - Fixes missing scheme (defaults to https)
-     * - Standardizes host to www.instagram.com
-     * - Strips analytics and tracking parameters (utm_*, igsh, igshid, fbclid, etc.)
-     * - Preserves valid media identifiers and path structure
-     */
+    fun canHandle(url: String): Boolean {
+        val uri = parseUri(url.trim()) ?: return false
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+        return host in INSTAGRAM_HOSTS || host.endsWith(".instagram.com") ||
+            host == "ddinstagram.com" || host.endsWith(".ddinstagram.com")
+    }
+
     fun normalizeUrl(rawUrl: String): String {
-        var url = rawUrl.trim()
-        if (url.isBlank()) return ""
-
-        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            url = "https://$url"
-        }
-
-        return try {
-            val uri = URI(url)
-            val path = uri.path ?: ""
-            val query = uri.query ?: ""
-
-            // Strip tracking query parameters
-            val cleanQuery = if (query.isNotBlank()) {
-                query.split("&")
-                    .filterNot { param ->
-                        val key = param.substringBefore("=").lowercase()
-                        key.startsWith("utm_") || key == "igsh" || key == "igshid" ||
-                            key == "fbclid" || key == "ref" || key == "mibextid" ||
-                            key == "rdid" || key == "t" || key == "__coig_restricted" ||
-                            key == "img_index"
-                    }.joinToString("&")
-            } else ""
-
-            val cleanHost = "www.instagram.com"
-            val trimmedPath = if (path.endsWith("/")) path else "$path/"
-
-            if (cleanQuery.isEmpty()) {
-                "https://$cleanHost$trimmedPath"
-            } else {
-                "https://$cleanHost$trimmedPath?$cleanQuery"
-            }
-        } catch (_: Exception) {
-            url
-        }
+        val extracted = extractUrlFromText(rawUrl) ?: rawUrl.trim()
+        if (extracted.isBlank()) return ""
+        return normalizeUrlDirect(extracted)
     }
 
     fun extractShortcode(url: String): String? {
-        val normalized = normalizeUrl(url)
-        return SHORTCODE_REGEX.find(normalized)?.groupValues?.get(1)
-            ?: SHORTCODE_REGEX.find(url)?.groupValues?.get(1)
+        val candidates = listOf(normalizeUrl(url), url)
+        for (candidate in candidates) {
+            SHORTCODE_REGEX.find(candidate)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return null
     }
 
     fun extractStoryInfo(url: String): InstagramStoryInfo? {
-        val normalized = normalizeUrl(url)
-        val match = STORY_REGEX.find(normalized) ?: STORY_REGEX.find(url) ?: return null
-        val isHighlight = url.contains("/stories/highlights/", ignoreCase = true)
-        val username = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-        val storyId = match.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
-        return InstagramStoryInfo(
-            username = username,
-            storyId = storyId,
-            isHighlight = isHighlight
-        )
+        val candidates = listOf(normalizeUrl(url), url)
+        for (candidate in candidates) {
+            val match = STORY_REGEX.find(candidate) ?: continue
+            val username = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: continue
+            val storyId = match.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
+            val isHighlight = candidate.contains("/stories/highlights/", ignoreCase = true)
+            return InstagramStoryInfo(username, storyId, isHighlight)
+        }
+        return null
     }
 
     fun detectContentType(url: String): InstagramContentType {
-        val lower = url.lowercase()
+        val lower = extractUrlFromText(url)?.lowercase() ?: url.lowercase()
         return when {
             lower.contains("/reel/") || lower.contains("/reels/") || lower.contains("/share/reel/") -> InstagramContentType.REEL
             lower.contains("/stories/") -> InstagramContentType.STORY
-            lower.contains("/p/") || lower.contains("/share/p/") -> InstagramContentType.POST
-            lower.contains("/tv/") -> InstagramContentType.POST
+            lower.contains("/p/") || lower.contains("/share/p/") || lower.contains("/tv/") -> InstagramContentType.POST
             else -> InstagramContentType.UNKNOWN
         }
     }
@@ -119,17 +112,52 @@ object InstagramUrlHandler {
 
     fun buildApiV1Url(mediaId: String): String = "https://www.instagram.com/api/v1/media/$mediaId/info/"
 
-    /**
-     * Converts a base64 Instagram shortcode (e.g., C9mUjY_sZ6G) to its numeric 64-bit media ID.
-     */
     fun shortcodeToMediaId(shortcode: String): String {
         var mediaId = 0L
         for (char in shortcode) {
             val index = ALPHABET.indexOf(char)
-            if (index >= 0) {
-                mediaId = (mediaId * 64) + index
-            }
+            if (index >= 0) mediaId = (mediaId * 64) + index
         }
         return mediaId.toString()
+    }
+
+    private fun normalizeUrlDirect(rawUrl: String): String {
+        var url = rawUrl.trim()
+        if (url.isBlank()) return ""
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+            url = "https://$url"
+        }
+
+        return try {
+            val uri = URI(url)
+            val path = (uri.path ?: "").trim().ifBlank { "/" }
+            val cleanQuery = (uri.query ?: "")
+                .split("&")
+                .filter { param ->
+                    val key = param.substringBefore("=").lowercase()
+                    key.isNotBlank() && key !in TRACKED_QUERY_KEYS && !key.startsWith("utm_")
+                }.joinToString("&")
+
+            val trimmedPath = if (path == "/" || path.endsWith("/")) path else "$path/"
+            if (cleanQuery.isBlank()) {
+                "https://www.instagram.com$trimmedPath"
+            } else {
+                "https://www.instagram.com$trimmedPath?$cleanQuery"
+            }
+        } catch (_: Exception) {
+            url
+        }
+    }
+
+    private fun parseUri(url: String): URI? {
+        var candidate = url.trim()
+        if (!candidate.startsWith("http://", ignoreCase = true) && !candidate.startsWith("https://", ignoreCase = true)) {
+            candidate = "https://$candidate"
+        }
+        return try {
+            URI(candidate)
+        } catch (_: Exception) {
+            null
+        }
     }
 }

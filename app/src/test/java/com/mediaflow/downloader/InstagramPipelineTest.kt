@@ -60,6 +60,28 @@ class InstagramPipelineTest {
     }
 
     @Test
+    fun testModernInstagramLinkVariants() {
+        val reel = "https://www.instagram.com/reels/ABC123_-/?igsh=tracking"
+        assertEquals("ABC123_-", InstagramUrlHandler.extractShortcode(reel))
+        assertEquals(InstagramContentType.REEL, InstagramUrlHandler.detectContentType(reel))
+
+        val shareReel = "https://www.instagram.com/share/reel/SHARE123/?utm_source=chat"
+        assertEquals("SHARE123", InstagramUrlHandler.extractShortcode(shareReel))
+
+        val sharePost = "https://www.instagram.com/share/p/POST123/?igshid=tracking"
+        assertEquals("POST123", InstagramUrlHandler.extractShortcode(sharePost))
+
+        val tv = "https://www.instagram.com/tv/TV123/"
+        assertEquals("TV123", InstagramUrlHandler.extractShortcode(tv))
+
+        val prose = "Check this reel: https://www.instagram.com/reel/LINK123/?igsh=abc #reel"
+        assertEquals("https://www.instagram.com/reel/LINK123/", InstagramUrlHandler.extractUrlFromText(prose))
+
+        assertEquals("XYZ123", InstagramUrlHandler.extractShortcode("instagram.com/reel/XYZ123/?igsh=1"))
+        assertFalse(InstagramUrlHandler.canHandle("https://instagram.com.example.com/reel/FAKE123/"))
+    }
+
+    @Test
     fun testShortcodeToMediaId() {
         val sc = "C9mUjY_sZ6G"
         val mediaId = InstagramUrlHandler.shortcodeToMediaId(sc)
