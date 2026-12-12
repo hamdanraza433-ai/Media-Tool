@@ -1,0 +1,24 @@
+*.iml
+.gradle/
+.idea/
+/local.properties
+local.properties
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# APK and scratch artifacts
+*.apk
+scratch/
+*.html
+__pycache__/
+*.pyc
+
+# Keystores and secrets
+*.jks
+*.keystore
+keystore.properties
+
