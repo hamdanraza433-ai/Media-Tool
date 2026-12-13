@@ -1,0 +1,11 @@
+# Changelog
+
+## Unreleased
+
+- Added modern Instagram URL and deep-link handling.
+- Improved exact platform domain detection.
+- Removed cleartext traffic and legacy external-storage configuration.
+- Added R8/ProGuard rules and private-data backup exclusions.
+- Improved download unique IDs and HTTP range handling.
+- Added GitHub Actions Android CI.
+- Removed scratch scripts and generated debug artifacts.

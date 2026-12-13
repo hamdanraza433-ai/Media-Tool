@@ -5,7 +5,8 @@ Native Android media downloader and creative suite built with Kotlin, Jetpack Co
 ![Android](https://img.shields.io/badge/Android-24+-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Material_3-6750A4)
-![License](https://img.shields.io/badge/License-Project_License-1F2937)
+![License](https://img.shields.io/badge/License-Proprietary-1F2937)
+![CI](https://github.com/hamdanraza433-ai/Media-Tool/actions/workflows/android.yml/badge.svg)
 
 ## Download
 
@@ -102,6 +103,18 @@ GitHub Actions runs unit tests and creates a release APK on pushes and pull requ
 - Cloud/device backup excludes private app data
 - Cleartext network traffic is disabled
 - Third-party media extraction availability can change
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and contribution guidelines.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for vulnerability reporting.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Development Notice
 
