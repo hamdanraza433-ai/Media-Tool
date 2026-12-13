@@ -18,9 +18,9 @@ jobs:
           java-version: 17
           cache: gradle
       - name: Run unit tests
-        run: .\gradlew.bat test
+        run: .\gradlew.bat --no-daemon test
       - name: Build release APK
-        run: .\gradlew.bat assembleRelease
+        run: .\gradlew.bat --no-daemon assembleRelease
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
