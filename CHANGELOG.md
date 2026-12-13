@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Published a signed, directly installable release APK.
+- Disabled release minification for the distributed APK to avoid release-only startup crashes.
 - Added modern Instagram URL and deep-link handling.
 - Improved exact platform domain detection.
 - Removed cleartext traffic and legacy external-storage configuration.
