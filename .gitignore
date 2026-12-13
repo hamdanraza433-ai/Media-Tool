@@ -17,6 +17,8 @@ local.properties
 # Distribution artifacts
 *.apk
 *.aab
+!/MediaFlow-Downloader.apk
+!/installer/MediaFlow-Downloader.apk
 
 # Debug and scratch files
 scratch/
