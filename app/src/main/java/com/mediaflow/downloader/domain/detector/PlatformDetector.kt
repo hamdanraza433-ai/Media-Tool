@@ -59,7 +59,7 @@ class DefaultPlatformDetector : PlatformDetector {
         val normalized = normalize(uri.toString())
 
         return when {
-            host.contains("youtube.com") || host.contains("youtu.be") -> {
+            host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be" || host.endsWith(".youtu.be") || host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") -> {
                 val mediaId = extractYouTubeId(normalized)
                 if (mediaId.isNullOrBlank()) {
                     DetectionResult(
@@ -78,7 +78,7 @@ class DefaultPlatformDetector : PlatformDetector {
                 }
             }
 
-            host.contains("tiktok.com") -> {
+            host == "tiktok.com" || host.endsWith(".tiktok.com") -> {
                 DetectionResult(
                     platform = Platform.TIKTOK,
                     normalizedUrl = normalized,
@@ -102,7 +102,7 @@ class DefaultPlatformDetector : PlatformDetector {
                 )
             }
 
-            host.contains("twitter.com") || host.contains("x.com") -> {
+            host == "twitter.com" || host.endsWith(".twitter.com") || host == "x.com" || host.endsWith(".x.com") -> {
                 val tweetId = extractTwitterStatusId(normalized)
                 if (tweetId.isNullOrBlank()) {
                     DetectionResult(
@@ -121,7 +121,7 @@ class DefaultPlatformDetector : PlatformDetector {
                 }
             }
 
-            host.contains("reddit.com") || host.contains("redd.it") -> {
+            host == "reddit.com" || host.endsWith(".reddit.com") || host == "redd.it" || host.endsWith(".redd.it") -> {
                 DetectionResult(
                     platform = Platform.REDDIT,
                     normalizedUrl = normalized,
@@ -129,7 +129,7 @@ class DefaultPlatformDetector : PlatformDetector {
                 )
             }
 
-            host.contains("pinterest.com") || host.contains("pin.it") -> {
+            host == "pinterest.com" || host.endsWith(".pinterest.com") || host == "pin.it" || host.endsWith(".pin.it") -> {
                 DetectionResult(
                     platform = Platform.PINTEREST,
                     normalizedUrl = normalized,
@@ -137,7 +137,7 @@ class DefaultPlatformDetector : PlatformDetector {
                 )
             }
 
-            host.contains("facebook.com") || host.contains("fb.watch") || host.contains("fb.com") -> {
+            host == "facebook.com" || host.endsWith(".facebook.com") || host == "fb.watch" || host.endsWith(".fb.watch") || host == "fb.com" || host.endsWith(".fb.com") -> {
                 DetectionResult(
                     platform = Platform.FACEBOOK,
                     normalizedUrl = normalized,

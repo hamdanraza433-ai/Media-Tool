@@ -39,6 +39,7 @@ class DownloadManager(
 
     private val activeJobs = ConcurrentHashMap<Long, Job>()
     private val queuedTasks = ConcurrentHashMap<Long, QueuedDownloadTask>()
+    private val downloadIdSequence = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
 
     var maxConcurrentDownloads: Int = 3
 
@@ -119,7 +120,7 @@ class DownloadManager(
             errorMessage = null
         )
 
-        val downloadId = System.currentTimeMillis()
+        val downloadId = downloadIdSequence.incrementAndGet()
 
         scope.launch {
             val dbId = repository.insertDownload(item)
@@ -222,25 +223,14 @@ class DownloadManager(
             repository.updateDownload(item.copy(status = DownloadStatus.QUEUED))
 
             val existingTask = queuedTasks[dbId]
-            if (existingTask == null && !item.localUri.isNullOrBlank()) {
-                // Reconstruct task from DB item
-                val destinationUri = Uri.parse(item.localUri)
-                val format = MediaFormat(
-                    id = "resume_$dbId",
-                    qualityLabel = item.quality,
-                    mediaType = item.fileType,
-                    container = item.fileName.substringAfterLast("."),
-                    downloadUrl = item.originalUrl,
-                    estimatedSizeBytes = item.totalBytes
+            if (existingTask == null) {
+                repository.updateDownload(
+                    item.copy(
+                        status = DownloadStatus.FAILED,
+                        errorMessage = "This download cannot resume after app restart. Please re-analyze and start it again."
+                    )
                 )
-                val mediaInfo = MediaInfo(
-                    id = dbId.toString(),
-                    originalUrl = item.originalUrl,
-                    platform = item.platform,
-                    title = item.title,
-                    formats = listOf(format)
-                )
-                queuedTasks[dbId] = QueuedDownloadTask(dbId, mediaInfo, format, destinationUri)
+                return@launch
             }
 
             processQueue()

@@ -269,6 +269,10 @@ class RealMediaDownloader(private val context: Context) : MediaDownloader {
         }
 
         val append = isPartial && existingBytes > 0L
+        if (existingBytes > 0L && !append) {
+            Log.w(TAG, "[HTTP GET Range Ignored] Server returned ${response.code}; restarting temp file")
+            runCatching { targetFile.delete() }
+        }
         val startingBytes = if (append) existingBytes else 0L
         val contentLength = body.contentLength()
         val totalBytes = if (append && contentLength > 0L) {

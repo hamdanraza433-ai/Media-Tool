@@ -88,6 +88,7 @@ import com.mediaflow.downloader.ui.components.PlatformBadge
 import com.mediaflow.downloader.ui.components.SupportedPlatformsBar
 import com.mediaflow.downloader.util.FormatUtils
 import com.mediaflow.downloader.util.MediaStoreUtils
+import com.mediaflow.downloader.theme.DesignTokens
 
 @Composable
 fun HomeScreen(
@@ -257,7 +258,7 @@ fun HomeScreen(
 
         // 3. Universal URL Input Card
         Card(
-            shape = RoundedCornerShape(18.dp),
+            shape = DesignTokens.radiusLg,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
@@ -347,10 +348,10 @@ fun HomeScreen(
                 Button(
                     onClick = { viewModel.analyzeUrl() },
                     enabled = urlInput.isNotBlank() && analyzeState !is AnalyzeUiState.Loading,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = DesignTokens.radiusMd,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(DesignTokens.controlHeight),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     if (analyzeState is AnalyzeUiState.Loading) {
