@@ -10,10 +10,15 @@ Native Android media downloader and creative suite built with Kotlin, Jetpack Co
 
 ## Download
 
-The latest unsigned release APK is available at:
+[**Download the latest APK**](https://github.com/hamdanraza433-ai/Media-Tool/releases/latest/download/MediaFlow-Downloader.apk)
 
-- [`MediaFlow-Downloader.apk`](MediaFlow-Downloader.apk)
-- [`installer/MediaFlow-Downloader.apk`](installer/MediaFlow-Downloader.apk)
+The release asset URL is stable and works in browsers and Android download managers:
+
+```text
+https://github.com/hamdanraza433-ai/Media-Tool/releases/latest/download/MediaFlow-Downloader.apk
+```
+
+Older release assets are available on the [Releases](https://github.com/hamdanraza433-ai/Media-Tool/releases) page.
 
 Android may require **Install unknown apps** permission for direct APK installation.
 
