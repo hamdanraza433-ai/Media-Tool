@@ -74,10 +74,22 @@ class InstagramPipelineTest {
         val tv = "https://www.instagram.com/tv/TV123/"
         assertEquals("TV123", InstagramUrlHandler.extractShortcode(tv))
 
+        val usernamePrefixed = "https://www.instagram.com/natgeo/p/POST456/?igsh=tracking"
+        assertEquals("POST456", InstagramUrlHandler.extractShortcode(usernamePrefixed))
+
+        val opaqueShare = "https://www.instagram.com/share/BAHV8xYzAbC/?igsh=tracking"
+        assertEquals("BAHV8xYzAbC", InstagramUrlHandler.extractShortcode(opaqueShare))
+        assertTrue(InstagramUrlHandler.isShareLink(opaqueShare))
+
+        val shortShare = "https://www.instagram.com/s/aGlnaGxpZ2h0OjE3/?utm_source=copy"
+        assertEquals("aGlnaGxpZ2h0OjE3", InstagramUrlHandler.extractShortcode(shortShare))
+        assertTrue(InstagramUrlHandler.isShareLink(shortShare))
+
         val prose = "Check this reel: https://www.instagram.com/reel/LINK123/?igsh=abc #reel"
         assertEquals("https://www.instagram.com/reel/LINK123/", InstagramUrlHandler.extractUrlFromText(prose))
 
         assertEquals("XYZ123", InstagramUrlHandler.extractShortcode("instagram.com/reel/XYZ123/?igsh=1"))
+        assertFalse(InstagramUrlHandler.isShareLink("https://www.instagram.com/reel/XYZ123/"))
         assertFalse(InstagramUrlHandler.canHandle("https://instagram.com.example.com/reel/FAKE123/"))
     }
 

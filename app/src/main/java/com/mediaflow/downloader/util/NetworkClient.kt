@@ -161,15 +161,19 @@ object NetworkClient {
         Result.failure(lastError)
     }
 
-    suspend fun resolveFinalUrl(initialUrl: String): String = withContext(Dispatchers.IO) {
+    suspend fun resolveFinalUrl(
+        initialUrl: String,
+        userAgent: String = USER_AGENT_DESKTOP
+    ): String = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url(initialUrl)
-                .header("User-Agent", USER_AGENT_MOBILE)
-                .head()
+                .header("User-Agent", userAgent)
+                .get()
                 .build()
-            val response = okHttpClient.newCall(request).execute()
-            response.request.url.toString()
+            okHttpClient.newCall(request).execute().use { response ->
+                response.request.url.toString()
+            }
         } catch (e: Exception) {
             initialUrl
         }

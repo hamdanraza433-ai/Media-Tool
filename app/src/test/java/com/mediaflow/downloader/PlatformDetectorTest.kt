@@ -90,6 +90,17 @@ class PlatformDetectorTest {
         assertTrue(result2.isValid)
         assertEquals(Platform.INSTAGRAM, result2.platform)
         assertEquals("B9876543210", result2.mediaId)
+
+        val usernamePrefixed = "https://www.instagram.com/natgeo/p/B9876543210/"
+        val result3 = detector.detect(usernamePrefixed)
+        assertTrue(result3.isValid)
+        assertEquals("B9876543210", result3.mediaId)
+
+        val opaqueShare = "https://www.instagram.com/share/BAHV8xYzAbC/?igsh=tracking"
+        val result4 = detector.detect(opaqueShare)
+        assertTrue(result4.isValid)
+        assertEquals(Platform.INSTAGRAM, result4.platform)
+        assertEquals("BAHV8xYzAbC", result4.mediaId)
     }
 
     @Test

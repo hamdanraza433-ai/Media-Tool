@@ -26,16 +26,31 @@ class InstagramExtractor : MediaExtractor {
     override suspend fun extract(url: String): Result<MediaInfo> {
         Log.i(TAG, "[Instagram] URL received: $url")
 
-        val normalizedUrl = InstagramUrlHandler.normalizeUrl(url)
+        var normalizedUrl = InstagramUrlHandler.normalizeUrl(url)
+
+        // New Instagram share links can contain an opaque code instead of a media
+        // shortcode. Follow the redirect first so the canonical post/reel is used.
+        if (InstagramUrlHandler.isShareLink(normalizedUrl)) {
+            val resolvedUrl = NetworkClient.resolveFinalUrl(normalizedUrl)
+            val resolvedShortcode = InstagramUrlHandler.extractShortcode(resolvedUrl)
+            val resolvedStory = InstagramUrlHandler.extractStoryInfo(resolvedUrl)
+            if (InstagramUrlHandler.canHandle(resolvedUrl) &&
+                (resolvedShortcode != null || resolvedStory != null)
+            ) {
+                normalizedUrl = InstagramUrlHandler.normalizeUrl(resolvedUrl)
+            }
+        }
+
         Log.i(TAG, "[Instagram] URL normalized: $normalizedUrl")
 
-        val contentType = InstagramUrlHandler.detectContentType(url)
+        val contentType = InstagramUrlHandler.detectContentType(normalizedUrl)
         val isReel = contentType == InstagramContentType.REEL
         Log.i(TAG, "[Instagram] Content type detected: $contentType (isReel=$isReel)")
 
         // Check if this is a Story URL
         if (contentType == InstagramContentType.STORY) {
-            val storyInfo = InstagramUrlHandler.extractStoryInfo(url)
+            val storyInfo = InstagramUrlHandler.extractStoryInfo(normalizedUrl)
+                ?: InstagramUrlHandler.extractStoryInfo(url)
             if (storyInfo != null) {
                 Log.i(TAG, "[Instagram] Story URL detected for user: ${storyInfo.username}")
                 val storyResult = runCatching { extractStory(storyInfo, url) }
@@ -49,7 +64,8 @@ class InstagramExtractor : MediaExtractor {
             }
         }
 
-        val shortcode = InstagramUrlHandler.extractShortcode(url)
+        val shortcode = InstagramUrlHandler.extractShortcode(normalizedUrl)
+            ?: InstagramUrlHandler.extractShortcode(url)
         if (shortcode.isNullOrBlank()) {
             Log.e(TAG, "[Instagram] Extraction failed: Invalid Instagram URL")
             return Result.failure(InstagramException.InvalidUrl(url))

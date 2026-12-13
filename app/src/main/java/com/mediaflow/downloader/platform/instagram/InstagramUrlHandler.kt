@@ -27,7 +27,12 @@ object InstagramUrlHandler {
     )
 
     private val SHORTCODE_REGEX = Regex(
-        """/(?:share/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)""",
+        """/(?:[A-Za-z0-9_.]+/)?(?:share/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val SHARE_CODE_REGEX = Regex(
+        """^/(?:share|s)/([A-Za-z0-9_-]+)/?$""",
         RegexOption.IGNORE_CASE
     )
 
@@ -78,8 +83,15 @@ object InstagramUrlHandler {
         val candidates = listOf(normalizeUrl(url), url)
         for (candidate in candidates) {
             SHORTCODE_REGEX.find(candidate)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return it }
+            val path = parseUri(candidate)?.path ?: continue
+            SHARE_CODE_REGEX.find(path)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return it }
         }
         return null
+    }
+
+    fun isShareLink(url: String): Boolean {
+        val path = parseUri(url)?.path?.lowercase() ?: return false
+        return path.startsWith("/share/") || path.startsWith("/s/")
     }
 
     fun extractStoryInfo(url: String): InstagramStoryInfo? {
