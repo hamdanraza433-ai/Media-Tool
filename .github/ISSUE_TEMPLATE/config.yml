@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installation and troubleshooting
+    url: https://github.com/hamdanraza433-ai/Media-Tool/blob/main/docs/INSTALLATION.md
+    about: Sideloading, build errors, storage, and tool failures.
+  - name: Frequently asked questions
+    url: https://github.com/hamdanraza433-ai/Media-Tool/blob/main/docs/FAQ.md
+    about: Platform support, formats, privacy, and why a link may fail.
+  - name: Report a security vulnerability
+    url: https://github.com/hamdanraza433-ai/Media-Tool/security/advisories/new
+    about: Please report security issues privately, not in a public issue.

@@ -1,0 +1,32 @@
+changelog:
+  categories:
+    - title: Downloader & extraction
+      labels:
+        - downloader
+        - extractor
+        - platform
+    - title: Video, audio & image tools
+      labels:
+        - video
+        - audio
+        - image
+        - tools
+    - title: Mockups & interface
+      labels:
+        - ui
+        - mockup
+        - design
+    - title: Fixes & reliability
+      labels:
+        - bug
+        - reliability
+        - performance
+    - title: Build, CI & documentation
+      labels:
+        - build
+        - ci
+        - documentation
+        - dependencies
+    - title: Other changes
+      labels:
+        - "*"

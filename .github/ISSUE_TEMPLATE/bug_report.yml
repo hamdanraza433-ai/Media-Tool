@@ -1,32 +1,116 @@
-name: Bug Report
-description: Report a reproducible bug
+name: Bug report
+description: Report a reproducible bug in the app, a tool, or extraction
+title: "[Bug] "
 labels:
   - bug
 body:
   - type: markdown
     attributes:
-      value: Please provide enough detail to reproduce the issue.
+      value: |
+        Thanks for reporting. Please search existing issues first, and **do not paste private links, cookies, credentials, or personal media**.
+
   - type: input
     id: app-version
     attributes:
       label: App version
-      placeholder: 1.0
+      description: Shown in Settings → About MediaFlow (for example 1.0.0 / build 1).
+      placeholder: "1.0.0 (build 1)"
     validations:
       required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Downloader / URL analysis
+        - Download queue or file saving
+        - Library or history
+        - Video tools
+        - Audio tools
+        - Image tools
+        - Sticker / GIF studio
+        - WhatsApp mockup studio
+        - X / Twitter mockup studio
+        - News / newspaper mockup studio
+        - Instagram / TikTok mockup studio
+        - Settings or theming
+        - Build / installation
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Source platform
+      description: Select "Not platform-specific" for local tools.
+      options:
+        - Not platform-specific
+        - YouTube
+        - Instagram
+        - TikTok
+        - Facebook
+        - X / Twitter
+        - Pinterest
+        - Reddit
+        - Direct media link
+        - Other website
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: "Pixel 7, Android 15"
+    validations:
+      required: true
+
   - type: textarea
     id: description
     attributes:
-      label: Bug description
+      label: What happened?
+      description: A clear description of the bug and its impact.
     validations:
       required: true
+
   - type: textarea
     id: reproduction
     attributes:
       label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Paste a public ...
+        3. Tap ...
+        4. See error ...
     validations:
       required: true
+
   - type: textarea
-    id: device
+    id: expected
     attributes:
-      label: Device and Android version
-      placeholder: Pixel 7, Android 15
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or logs
+      description: Paste the exact in-app message. Redact URLs, tokens, and personal data. Logcat is optional.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: The content involved is public, or the report contains no private links or credentials.
+          required: true
+        - label: I am using the latest release or a current `main` build.
+          required: true
