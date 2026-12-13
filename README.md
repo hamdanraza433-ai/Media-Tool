@@ -94,8 +94,10 @@ Requirements:
 Release output:
 
 ```text
-app/build/outputs/apk/release/app-release-unsigned.apk
+app/build/outputs/apk/release/app-release.apk
 ```
+
+Release signing credentials are read from a local `keystore.properties` file, which is excluded from version control. If it is absent, release builds fall back to Android debug signing so CI artifacts remain installable.
 
 ## CI
 

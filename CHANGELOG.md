@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Published a signed, directly installable release APK.
 - Added modern Instagram URL and deep-link handling.
 - Improved exact platform domain detection.
 - Removed cleartext traffic and legacy external-storage configuration.
