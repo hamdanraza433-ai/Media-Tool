@@ -142,11 +142,12 @@ fun SocialToolsScreen(
             }
         }
 
-        // Live Preview Card + Export
+        // Live Preview Panel + Export
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -197,6 +198,7 @@ fun SocialToolsScreen(
                     Button(
                         onClick = { viewModel.exportMockup(state.exportFormat) },
                         enabled = exportState !is SocialExportState.Exporting,
+                        shape = RoundedCornerShape(6.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48)),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -435,7 +437,7 @@ private fun SocialLivePreview(state: SocialMockupState, modifier: Modifier = Mod
             }
             if (state.showWatermark) {
                 Surface(shape = RoundedCornerShape(6.dp), color = Color.Black.copy(alpha = 0.45f), modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
-                    Text("MediaFlow Creator", color = Color.White.copy(alpha = 0.85f), fontSize = 6.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                    Text("Pocket Studio", color = Color.White.copy(alpha = 0.85f), fontSize = 6.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 }
             }
         }

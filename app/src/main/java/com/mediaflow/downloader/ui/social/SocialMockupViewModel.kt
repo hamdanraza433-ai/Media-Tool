@@ -95,7 +95,7 @@ class SocialMockupViewModel(application: Application) : AndroidViewModel(applica
             _exportState.value = if (result.isSuccess) {
                 SocialExportState.Success(
                     outputUri = result.getOrThrow(),
-                    details = "Exported ${w}×${h} ${format.name} to Pictures/MediaDownloader"
+                    details = "Exported ${w}×${h} ${format.name} to Pictures/PocketStudio"
                 )
             } else {
                 SocialExportState.Error(result.exceptionOrNull()?.message ?: "Export failed")

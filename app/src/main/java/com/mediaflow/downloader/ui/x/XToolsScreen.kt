@@ -134,11 +134,12 @@ fun XToolsScreen(
             }
         }
 
-        // 2. Live Preview Card + Export
+        // 2. Live Preview Panel + Export
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(
                 modifier = Modifier
@@ -186,6 +187,7 @@ fun XToolsScreen(
                     Button(
                         onClick = { viewModel.exportMockup(state.exportFormat) },
                         enabled = exportState !is XExportState.Exporting,
+                        shape = RoundedCornerShape(6.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D9BF0)),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -779,7 +781,7 @@ private fun XPostEditorDialog(
                         OutlinedTextField(
                             value = linkDomain,
                             onValueChange = { linkDomain = it },
-                            label = { Text("Domain (e.g. mediaflow.app)") },
+                            label = { Text("Domain (e.g. pocketstudio.app)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )

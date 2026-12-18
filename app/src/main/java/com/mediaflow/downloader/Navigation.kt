@@ -1,41 +1,59 @@
 package com.mediaflow.downloader
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mediaflow.downloader.theme.DesignTokens
 import com.mediaflow.downloader.ui.downloads.DownloadsScreen
 import com.mediaflow.downloader.ui.home.HomeScreen
 import com.mediaflow.downloader.ui.home.HomeViewModel
@@ -45,11 +63,17 @@ import com.mediaflow.downloader.ui.tools.MediaToolsScreen
 
 enum class AppTab(val title: String) {
     HOME("Home"),
-    DOWNLOADER("Downloader"),
-    TOOLS("Media Tools"),
+    DOWNLOADER("Queue"),
+    TOOLS("Studio"),
     LIBRARY("Library"),
     SETTINGS("Settings")
 }
+
+private data class NavDest(
+    val tab: AppTab,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
 
 @Composable
 fun MainNavigation(
@@ -57,7 +81,8 @@ fun MainNavigation(
     homeViewModel: HomeViewModel = viewModel()
 ) {
     var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
-    var selectedToolsTab by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var selectedToolsTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedToolHint by rememberSaveable { mutableStateOf<String?>(null) }
     val activeProgress by homeViewModel.activeProgress.collectAsState()
     val activeCount = activeProgress.size
 
@@ -69,150 +94,107 @@ fun MainNavigation(
         }
     }
 
+    val destinations = remember {
+        listOf(
+            NavDest(AppTab.HOME, Icons.Filled.Home, Icons.Outlined.Home),
+            NavDest(AppTab.DOWNLOADER, Icons.Filled.CloudDownload, Icons.Outlined.CloudDownload),
+            NavDest(AppTab.TOOLS, Icons.Filled.GridView, Icons.Outlined.GridView),
+            NavDest(AppTab.LIBRARY, Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
+            NavDest(AppTab.SETTINGS, Icons.Filled.Settings, Icons.Outlined.Settings)
+        )
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
             ) {
-                // 1. HOME
-                NavigationBarItem(
-                    selected = currentTab == AppTab.HOME,
-                    onClick = { currentTab = AppTab.HOME },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == AppTab.HOME) Icons.Filled.Home else Icons.Outlined.Home,
-                            contentDescription = "Home"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "Home",
-                            fontWeight = if (currentTab == AppTab.HOME) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                Column(modifier = Modifier.navigationBarsPadding()) {
+                    HorizontalDivider(
+                        thickness = DesignTokens.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
-                )
-
-                // 2. DOWNLOADER
-                NavigationBarItem(
-                    selected = currentTab == AppTab.DOWNLOADER,
-                    onClick = { currentTab = AppTab.DOWNLOADER },
-                    icon = {
-                        if (activeCount > 0) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ) {
-                                        Text(text = activeCount.toString(), fontSize = 9.sp)
-                                    }
-                                }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        destinations.forEach { dest ->
+                            val selected = currentTab == dest.tab
+                            val tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(DesignTokens.radiusSm)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {
+                                            selectedToolHint = null
+                                            currentTab = dest.tab
+                                        }
+                                    )
+                                    .padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = if (currentTab == AppTab.DOWNLOADER) Icons.Filled.CloudDownload else Icons.Outlined.CloudDownload,
-                                    contentDescription = "Downloader"
+                                // Crisp top active bar indicator
+                                Box(
+                                    modifier = Modifier
+                                        .width(if (selected) 24.dp else 0.dp)
+                                        .height(2.dp)
+                                        .clip(DesignTokens.radiusXs)
+                                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                if (dest.tab == AppTab.DOWNLOADER && activeCount > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.secondary,
+                                                contentColor = MaterialTheme.colorScheme.onSecondary
+                                            ) {
+                                                Text(text = activeCount.toString(), fontSize = 9.sp)
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = dest.tab.title,
+                                            tint = tint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.tab.title,
+                                        tint = tint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = dest.tab.title,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = tint
                                 )
                             }
-                        } else {
-                            Icon(
-                                imageVector = if (currentTab == AppTab.DOWNLOADER) Icons.Filled.CloudDownload else Icons.Outlined.CloudDownload,
-                                contentDescription = "Downloader"
-                            )
                         }
-                    },
-                    label = {
-                        Text(
-                            text = "Downloader",
-                            fontWeight = if (currentTab == AppTab.DOWNLOADER) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                )
-
-                // 3. MEDIA TOOLS
-                NavigationBarItem(
-                    selected = currentTab == AppTab.TOOLS,
-                    onClick = { currentTab = AppTab.TOOLS },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == AppTab.TOOLS) Icons.Filled.AutoFixHigh else Icons.Outlined.AutoFixHigh,
-                            contentDescription = "Media Tools"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "Tools",
-                            fontWeight = if (currentTab == AppTab.TOOLS) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                )
-
-                // 4. LIBRARY
-                NavigationBarItem(
-                    selected = currentTab == AppTab.LIBRARY,
-                    onClick = { currentTab = AppTab.LIBRARY },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == AppTab.LIBRARY) Icons.Filled.VideoLibrary else Icons.Outlined.VideoLibrary,
-                            contentDescription = "Library"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "Library",
-                            fontWeight = if (currentTab == AppTab.LIBRARY) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                )
-
-                // 5. SETTINGS
-                NavigationBarItem(
-                    selected = currentTab == AppTab.SETTINGS,
-                    onClick = { currentTab = AppTab.SETTINGS },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == AppTab.SETTINGS) Icons.Filled.Settings else Icons.Outlined.Settings,
-                            contentDescription = "Settings"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = "Settings",
-                            fontWeight = if (currentTab == AppTab.SETTINGS) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                )
+                    }
+                }
             }
         }
     ) { innerPadding ->
@@ -228,7 +210,13 @@ fun MainNavigation(
                     HomeScreen(
                         onNavigateToDownloader = { currentTab = AppTab.DOWNLOADER },
                         onNavigateToTools = { targetTab ->
+                            selectedToolHint = null
                             selectedToolsTab = targetTab
+                            currentTab = AppTab.TOOLS
+                        },
+                        onLaunchSpecificTool = { targetTab, toolKey ->
+                            selectedToolsTab = targetTab
+                            selectedToolHint = toolKey
                             currentTab = AppTab.TOOLS
                         },
                         onNavigateToLibrary = { currentTab = AppTab.LIBRARY },
@@ -243,7 +231,9 @@ fun MainNavigation(
                 }
                 AppTab.TOOLS -> {
                     MediaToolsScreen(
-                        initialTab = selectedToolsTab
+                        initialTab = selectedToolsTab,
+                        launchToolKey = selectedToolHint,
+                        onLaunchKeyConsumed = { selectedToolHint = null }
                     )
                 }
                 AppTab.LIBRARY -> {

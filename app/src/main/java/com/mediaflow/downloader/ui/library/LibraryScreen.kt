@@ -3,8 +3,9 @@ package com.mediaflow.downloader.ui.library
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,24 +21,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gif
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
@@ -48,20 +44,16 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -85,9 +77,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.mediaflow.downloader.data.model.DownloadItem
 import com.mediaflow.downloader.data.model.MediaType
-import com.mediaflow.downloader.ui.components.PlatformBadge
+import com.mediaflow.downloader.theme.DesignTokens
+import com.mediaflow.downloader.theme.TabularTelemetryStyle
+import com.mediaflow.downloader.ui.components.SpecReadoutCell
+import com.mediaflow.downloader.ui.components.StudioTabItem
+import com.mediaflow.downloader.ui.components.StudioTabStrip
+import com.mediaflow.downloader.ui.components.WorkstationEmptyState
+import com.mediaflow.downloader.ui.components.WorkstationSectionHeader
 import com.mediaflow.downloader.util.FormatUtils
-import com.mediaflow.downloader.util.MediaStoreUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -117,180 +114,127 @@ fun LibraryScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Screen Header Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Media Library",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = "${items.size} media file(s) available",
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Favorite filter toggle
-                IconButton(onClick = { viewModel.toggleFilterFavorites() }) {
-                    Icon(
-                        imageVector = if (filterFavoritesOnly) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+        WorkstationSectionHeader(
+            eyebrow = "Saved Assets",
+            title = "Media Library",
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IconToolbarBtn(
+                        icon = if (filterFavoritesOnly) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = "Filter Favorites",
-                        tint = if (filterFavoritesOnly) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (filterFavoritesOnly) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { viewModel.toggleFilterFavorites() }
                     )
-                }
 
-                // Grid / List View Toggle
-                IconButton(onClick = { viewModel.toggleViewMode() }) {
-                    Icon(
-                        imageVector = if (viewMode == LibraryViewMode.GRID) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                    IconToolbarBtn(
+                        icon = if (viewMode == LibraryViewMode.GRID) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                         contentDescription = "Switch View Mode",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = { viewModel.toggleViewMode() }
                     )
-                }
 
-                // Sort Menu Button
-                Box {
-                    IconButton(onClick = { showSortMenu = true }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                    Box {
+                        IconToolbarBtn(
+                            icon = Icons.AutoMirrored.Filled.Sort,
                             contentDescription = "Sort",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = { showSortMenu = true }
                         )
-                    }
 
-                    DropdownMenu(
-                        expanded = showSortMenu,
-                        onDismissRequest = { showSortMenu = false }
-                    ) {
-                        LibrarySort.values().forEach { sort ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = sort.displayName,
-                                        fontWeight = if (sort == sortOrder) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sort == sortOrder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                onClick = {
-                                    viewModel.onSortOrderChanged(sort)
-                                    showSortMenu = false
-                                }
-                            )
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false }
+                        ) {
+                            LibrarySort.values().forEach { sort ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = sort.displayName,
+                                            fontWeight = if (sort == sortOrder) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (sort == sortOrder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    onClick = {
+                                        viewModel.onSortOrderChanged(sort)
+                                        showSortMenu = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
+        )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Search Bar
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { viewModel.onSearchQueryChanged(it) },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search by title, filename or platform...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Clear")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp)
+        Text(
+            text = "${items.size} file(s) • Sorted by ${sortOrder.displayName}",
+            style = TabularTelemetryStyle.copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         )
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Category Filter Chips
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(LibraryCategory.values()) { category ->
-                val isSelected = category == selectedCategory
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { viewModel.onCategorySelected(category) },
-                    label = { Text(category.label, fontSize = 13.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                )
-            }
-        }
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { viewModel.onSearchQueryChanged(it) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search by title, filename or platform...", style = MaterialTheme.typography.bodySmall) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.onSearchQueryChanged("") }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = DesignTokens.radiusMd,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+            )
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        StudioTabStrip(
+            items = LibraryCategory.values().mapIndexed { idx, cat ->
+                StudioTabItem(idx, cat.label)
+            },
+            selectedId = LibraryCategory.values().indexOf(selectedCategory),
+            onSelect = { idx -> viewModel.onCategorySelected(LibraryCategory.values()[idx]) }
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Content Area: Empty State or Grid/List Views
         if (items.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(vertical = 32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.VideoLibrary,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = if (filterFavoritesOnly) "No Favorite Media Found" else "No Media in Library",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = if (filterFavoritesOnly) "Tap the heart icon on any media item to add it to your favorites."
-                        else "Downloaded and processed videos, audio, images and GIFs will appear here.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    Button(
-                        onClick = onNavigateToDownloader,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Download Media")
-                    }
+            WorkstationEmptyState(
+                icon = Icons.Default.VideoLibrary,
+                title = if (filterFavoritesOnly) "No favorites yet" else "Library is empty",
+                description = if (filterFavoritesOnly) {
+                    "Star any saved item to pin it to your Favorites view."
+                } else {
+                    "Downloaded videos, audio tracks, images, and exported studio creations appear here."
+                },
+                actionLabel = if (!filterFavoritesOnly) "Go to Queue" else "Show All Media",
+                onAction = {
+                    if (filterFavoritesOnly) viewModel.toggleFilterFavorites()
+                    else onNavigateToDownloader()
                 }
-            }
+            )
         } else if (viewMode == LibraryViewMode.GRID) {
-            // 2-Column Grid View
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(items, key = { it.id }) { item ->
@@ -307,10 +251,9 @@ fun LibraryScreen(
                 }
             }
         } else {
-            // Detailed List View
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(items, key = { it.id }) { item ->
@@ -329,27 +272,24 @@ fun LibraryScreen(
         }
     }
 
-    // Delete Confirmation Dialog
     itemToDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { itemToDelete = null },
-            title = { Text("Delete Media") },
+            shape = DesignTokens.radiusMd,
+            title = { Text("Delete Media", fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Are you sure you want to delete \"${item.title}\"?")
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Remove \"${item.title}\" from Library?", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { deletePhysicalFile = !deletePhysicalFile },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(
-                            checked = deletePhysicalFile,
-                            onCheckedChange = { deletePhysicalFile = it }
-                        )
+                        Checkbox(checked = deletePhysicalFile, onCheckedChange = { deletePhysicalFile = it })
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete file from device storage as well", fontSize = 13.sp)
+                        Text("Also delete file from device storage", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -373,7 +313,6 @@ fun LibraryScreen(
         )
     }
 
-    // Media Technical Details Dialog
     itemForDetails?.let { item ->
         val dateFormatted = remember(item.timestamp) {
             SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault()).format(Date(item.timestamp))
@@ -381,49 +320,33 @@ fun LibraryScreen(
 
         AlertDialog(
             onDismissRequest = { itemForDetails = null },
+            shape = DesignTokens.radiusMd,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("File Information", fontWeight = FontWeight.Bold)
+                    Text("File Inspector", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Title:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                    Text(item.title, fontSize = 13.sp)
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                    Text("File Name:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                    Text(item.fileName, fontSize = 13.sp)
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SpecReadoutCell(label = "Title", value = item.title)
+                    SpecReadoutCell(label = "File Name", value = item.fileName)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text("Size:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(FormatUtils.formatFileSize(item.totalBytes), fontSize = 13.sp)
-                        }
-                        Column {
-                            Text("Quality:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(item.quality, fontSize = 13.sp)
-                        }
-                        Column {
-                            Text("Type:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(item.fileType.name, fontSize = 13.sp)
-                        }
+                        SpecReadoutCell(label = "Size", value = FormatUtils.formatFileSize(item.totalBytes))
+                        SpecReadoutCell(label = "Quality", value = item.quality)
+                        SpecReadoutCell(label = "Type", value = item.fileType.name)
                     }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                    Text("Date Added:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                    Text(dateFormatted, fontSize = 13.sp)
-
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SpecReadoutCell(label = "Added", value = dateFormatted)
                     item.localUri?.let { path ->
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        Text("Saved Location:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                        Text(path, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = path,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             },
@@ -433,6 +356,26 @@ fun LibraryScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun IconToolbarBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(DesignTokens.radiusSm)
+            .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(imageVector = icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -448,21 +391,21 @@ fun LibraryGridCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(DesignTokens.radiusMd)
             .clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = DesignTokens.radiusMd,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column {
-            // Media Preview Box
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1.25f)
-                    .background(Color.Black)
+                    .aspectRatio(1.3f)
+                    .background(Color(0xFF141615))
             ) {
                 if (!item.thumbnailUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -472,10 +415,7 @@ fun LibraryGridCard(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = when (item.fileType) {
                                 MediaType.VIDEO -> Icons.Default.Videocam
@@ -483,16 +423,15 @@ fun LibraryGridCard(
                                 MediaType.IMAGE -> if (item.fileName.contains("gif")) Icons.Default.Gif else Icons.Default.Image
                             },
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.6f),
-                            modifier = Modifier.size(36.dp)
+                            tint = Color.White.copy(alpha = 0.65f),
+                            modifier = Modifier.size(30.dp)
                         )
                     }
                 }
 
-                // Top left badge
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color.Black.copy(alpha = 0.6f),
+                    shape = DesignTokens.radiusXs,
+                    color = Color.Black.copy(alpha = 0.7f),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
@@ -502,29 +441,27 @@ fun LibraryGridCard(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                     )
                 }
 
-                // Top right favorite button
                 IconButton(
                     onClick = onToggleFavorite,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(2.dp)
-                        .size(32.dp)
+                        .size(30.dp)
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = "Favorite",
-                        tint = if (isFavorite) MaterialTheme.colorScheme.error else Color.White,
-                        modifier = Modifier.size(18.dp)
+                        tint = if (isFavorite) MaterialTheme.colorScheme.secondary else Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
 
-                // Bottom right size chip
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = DesignTokens.radiusXs,
                     color = Color.Black.copy(alpha = 0.75f),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -532,19 +469,16 @@ fun LibraryGridCard(
                 ) {
                     Text(
                         text = FormatUtils.formatFileSize(item.totalBytes),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        style = TabularTelemetryStyle.copy(fontSize = 9.5.sp, color = Color.White),
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                     )
                 }
             }
 
-            // Info & Actions Row
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(9.dp)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -558,16 +492,19 @@ fun LibraryGridCard(
                 ) {
                     Text(
                         text = item.quality,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = TabularTelemetryStyle.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
 
                     Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Options", modifier = Modifier.size(16.dp))
+                        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(26.dp)) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Options", modifier = Modifier.size(15.dp))
                         }
 
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -611,12 +548,14 @@ fun LibraryListCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(DesignTokens.radiusMd)
             .clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+        shape = DesignTokens.radiusMd,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier
@@ -624,12 +563,11 @@ fun LibraryListCard(
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Thumbnail
             Box(
                 modifier = Modifier
-                    .size(width = 68.dp, height = 54.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black)
+                    .size(width = 64.dp, height = 48.dp)
+                    .clip(DesignTokens.radiusSm)
+                    .background(Color(0xFF141615))
             ) {
                 if (!item.thumbnailUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -648,48 +586,48 @@ fun LibraryListCard(
                             },
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-            // Title & Details
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${FormatUtils.formatFileSize(item.totalBytes)} • ${item.quality}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text(
+                    text = "${FormatUtils.formatFileSize(item.totalBytes)} • ${item.quality}",
+                    style = TabularTelemetryStyle.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-
-            // Quick actions
-            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = null,
-                    tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Share, contentDescription = "Share", modifier = Modifier.size(18.dp))
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = null,
+                    tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Default.Share, contentDescription = "Share", modifier = Modifier.size(16.dp))
             }
 
             Box {
-                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More", modifier = Modifier.size(18.dp))
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More", modifier = Modifier.size(16.dp))
                 }
 
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -728,7 +666,7 @@ private fun openMediaItem(context: android.content.Context, item: DownloadItem) 
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(intent)
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         Toast.makeText(context, "No app available to open this file", Toast.LENGTH_SHORT).show()
     }
 }
@@ -753,8 +691,7 @@ private fun shareMediaItem(context: android.content.Context, item: DownloadItem)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(shareIntent, "Share ${item.title}"))
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         Toast.makeText(context, "Error sharing media", Toast.LENGTH_SHORT).show()
     }
 }
-

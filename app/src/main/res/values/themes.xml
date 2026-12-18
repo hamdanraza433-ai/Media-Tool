@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="splash_bg_light">#F5F3EE</color>
+    <color name="splash_bg_dark">#111312</color>
 
-    <style name="Theme.MediaFlowDownloader" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.PocketStudio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

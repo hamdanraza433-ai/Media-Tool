@@ -65,7 +65,7 @@ object NewsMockupRenderer {
             }
             if (state.showWatermark) {
                 val isDarkBg = Color.luminance(state.colors.paperBgArgb.toInt()) < 0.45f
-                FakeGenBitmapUtils.drawWatermarkBadge(canvas, width, height, "MediaFlow Press Studio", lightText = isDarkBg || state.mode == NewsMode.BREAKING_NEWS_CARD)
+                FakeGenBitmapUtils.drawWatermarkBadge(canvas, width, height, "Pocket Studio Press", lightText = isDarkBg || state.mode == NewsMode.BREAKING_NEWS_CARD)
             }
         } finally {
             decoded.values.forEach { it?.recycle() }

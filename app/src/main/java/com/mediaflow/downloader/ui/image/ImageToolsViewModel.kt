@@ -234,7 +234,7 @@ class ImageToolsViewModel(application: Application) : AndroidViewModel(applicati
     val rotateAngle = MutableStateFlow(90f)
     val flipHorizontal = MutableStateFlow(false)
     val flipVertical = MutableStateFlow(false)
-    val watermarkText = MutableStateFlow("MediaFlow")
+    val watermarkText = MutableStateFlow("Pocket Studio")
     val watermarkPosition = MutableStateFlow(WatermarkPosition.BOTTOM_RIGHT)
     val watermarkPill = MutableStateFlow(true)
     val watermarkAlpha = MutableStateFlow(0.85f)

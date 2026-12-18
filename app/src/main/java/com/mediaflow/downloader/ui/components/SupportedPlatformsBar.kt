@@ -3,10 +3,8 @@ package com.mediaflow.downloader.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
@@ -36,11 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mediaflow.downloader.data.model.Platform
+import com.mediaflow.downloader.theme.DesignTokens
 
 @Composable
 fun SupportedPlatformsBar(
@@ -59,84 +56,54 @@ fun SupportedPlatformsBar(
     var selectedPlatformHint by remember { mutableStateOf<Platform?>(null) }
 
     val platformHints = mapOf(
-        Platform.INSTAGRAM to "Reels, Posts, Carousel, Stories, Audio",
-        Platform.YOUTUBE to "Videos, Shorts, Music / Audio (1080p, 720p)",
-        Platform.TIKTOK to "Videos without watermark, Sounds",
-        Platform.FACEBOOK to "Public Reels & Video clips",
-        Platform.TWITTER to "Tweets with Video, Clips, GIF media",
-        Platform.PINTEREST to "Pins, High-Res Images & Video pins",
-        Platform.REDDIT to "Posts with Video (audio synced), Clips"
+        Platform.INSTAGRAM to "Public posts, reels, carousels & /share/ links",
+        Platform.YOUTUBE to "MP4 videos, Shorts, M4A / WAV audio",
+        Platform.TIKTOK to "Videos without watermark, photo carousels, audio",
+        Platform.FACEBOOK to "Public Reels & video clips",
+        Platform.TWITTER to "X/Twitter video posts, images & GIFs",
+        Platform.PINTEREST to "High-res image & video pins",
+        Platform.REDDIT to "Posts with synced video/audio & galleries"
     )
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "SUPPORTED SITES",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
-            if (selectedPlatformHint != null) {
-                Text(
-                    text = "Tap to hide hint",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp
-                    ),
-                    modifier = Modifier.clickable { selectedPlatformHint = null }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             platforms.forEach { platform ->
                 val isSelected = selectedPlatformHint == platform
-                val activeBorder = if (isSelected) platform.brandColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                val activeBorder = if (isSelected) platform.brandColor else MaterialTheme.colorScheme.outlineVariant
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) {
-                        platform.brandColor.copy(alpha = 0.12f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    },
+                    shape = DesignTokens.radiusXs,
+                    color = if (isSelected) platform.brandColor.copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.background,
+                    border = BorderStroke(DesignTokens.hairline, activeBorder),
                     modifier = Modifier
-                        .border(1.dp, activeBorder, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(DesignTokens.radiusXs)
                         .clickable {
                             selectedPlatformHint = if (isSelected) null else platform
                         }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(platform.brandColor)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = platform.displayName,
-                            style = MaterialTheme.typography.labelMedium.copy(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.sp,
                                 color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
@@ -145,37 +112,34 @@ fun SupportedPlatformsBar(
             }
         }
 
-        // Animated hint bar
         AnimatedVisibility(
             visible = selectedPlatformHint != null,
-            enter = fadeIn() + slideInVertically(),
-            exit = fadeOut() + slideOutVertically()
+            enter = fadeIn(),
+            exit = fadeOut()
         ) {
             selectedPlatformHint?.let { platform ->
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                    shape = DesignTokens.radiusSm,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp)
+                        .padding(top = 6.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
                             tint = platform.brandColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "${platform.displayName}: ${platformHints[platform] ?: "Supports direct public media"}",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp
-                            )
+                            text = "${platform.displayName}: ${platformHints[platform] ?: "Public media supported"}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp)
                         )
                     }
                 }

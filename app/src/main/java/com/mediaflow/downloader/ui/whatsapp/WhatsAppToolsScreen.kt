@@ -161,11 +161,12 @@ fun WhatsAppToolsScreen(
             }
         }
 
-        // 2. Live Preview + Export Controls Card
+        // 2. Live Preview + Export Controls Panel
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(
                 modifier = Modifier
@@ -213,6 +214,7 @@ fun WhatsAppToolsScreen(
                     Button(
                         onClick = { viewModel.exportMockup(state.exportFormat) },
                         enabled = exportState !is WhatsAppExportState.Exporting,
+                        shape = RoundedCornerShape(6.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00A884)),
                         modifier = Modifier.weight(1f)
                     ) {

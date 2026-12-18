@@ -68,7 +68,7 @@ object SocialMockupRenderer {
                 SocialPlatformMode.TIKTOK_REEL -> drawTikTokReel(canvas, w, h, scale, state, ::load)
             }
             if (state.showWatermark) {
-                FakeGenBitmapUtils.drawWatermarkBadge(canvas, w, h, "MediaFlow Creator", lightText = true)
+                FakeGenBitmapUtils.drawWatermarkBadge(canvas, w, h, "Pocket Studio", lightText = true)
             }
         } finally {
             cache.values.forEach { it?.recycle() }

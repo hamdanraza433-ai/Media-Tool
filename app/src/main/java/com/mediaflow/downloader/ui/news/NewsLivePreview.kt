@@ -71,7 +71,7 @@ fun NewsLivePreview(
                         .padding(6.dp)
                 ) {
                     Text(
-                        text = "MediaFlow Press Studio",
+                        text = "Pocket Studio Press",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 6.5.sp,
                         fontWeight = FontWeight.Bold,

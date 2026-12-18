@@ -220,7 +220,7 @@ object WhatsAppPresets {
             showVoiceCall = true
         )
         WhatsAppMode.CHANNEL -> WhatsAppHeaderConfig(
-            title = "MediaFlow Official",
+            title = "Pocket Studio Official",
             subtitle = "1.4M followers",
             isVerifiedChannel = true,
             followerCountText = "1.4M followers",
@@ -313,7 +313,7 @@ object WhatsAppPresets {
             WhatsAppMessageItem(
                 role = MessageRole.INCOMING,
                 contentType = MessageContentType.TEXT,
-                senderName = "MediaFlow Official",
+                senderName = "Pocket Studio Official",
                 text = "Big Update: Video, Image, Audio & Sticker Studios are now smoother and faster than ever! Tap to explore the latest toolkit.",
                 timestamp = "9:15 AM",
                 isPinned = true,
@@ -322,8 +322,8 @@ object WhatsAppPresets {
             WhatsAppMessageItem(
                 role = MessageRole.INCOMING,
                 contentType = MessageContentType.DOCUMENT,
-                senderName = "MediaFlow Official",
-                documentName = "MediaFlow_Changelog_2026.pdf",
+                senderName = "Pocket Studio Official",
+                documentName = "PocketStudio_Release_2026.pdf",
                 documentMeta = "6 pages • 2.4 MB • PDF",
                 text = "Full changelog and creator shortcuts attached below:",
                 timestamp = "9:38 AM",

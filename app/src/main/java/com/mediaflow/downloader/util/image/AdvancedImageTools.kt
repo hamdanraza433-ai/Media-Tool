@@ -315,12 +315,12 @@ object AdvancedImageTools {
     }
 
     /**
-     * Compiles multiple images into a standard multi-page PDF document in Downloads/MediaDownloader.
+     * Compiles multiple images into a standard multi-page PDF document in Downloads/PocketStudio.
      */
     suspend fun imagesToPdf(
         context: Context,
         imageUris: List<Uri>,
-        outputDocName: String = "MediaFlow_Document"
+        outputDocName: String = "PocketStudio_Document"
     ): Result<Uri> = withContext(Dispatchers.IO) {
         if (imageUris.isEmpty()) return@withContext Result.failure(Exception("No images selected for PDF creation"))
 

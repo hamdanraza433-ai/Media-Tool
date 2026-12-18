@@ -204,7 +204,7 @@ object FakeGenBitmapUtils {
         canvas.drawBitmap(bmp, null, RectF(left, top, left + drawW, top + drawH), Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
-    fun drawWatermarkBadge(canvas: Canvas, width: Int, height: Int, text: String = "MediaFlow Studio", lightText: Boolean = true) {
+    fun drawWatermarkBadge(canvas: Canvas, width: Int, height: Int, text: String = "Pocket Studio", lightText: Boolean = true) {
         val scale = width / 1080f
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (lightText) Color.argb(145, 255, 255, 255) else Color.argb(135, 17, 24, 39)

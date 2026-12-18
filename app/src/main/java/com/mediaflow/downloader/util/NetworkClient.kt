@@ -18,7 +18,7 @@ object NetworkClient {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
     const val USER_AGENT_MOBILE =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
-    const val USER_AGENT_REDDIT = "android:com.mediaflow.downloader:v1.0 (by /u/MediaFlowApp)"
+    const val USER_AGENT_REDDIT = "android:com.mediaflow.downloader:v1.1 (by /u/PocketStudioApp)"
 
     /** Shared client — used for all metadata/extraction requests. */
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()

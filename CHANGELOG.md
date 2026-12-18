@@ -1,10 +1,17 @@
 # Changelog
 
-All notable changes to MediaFlow Downloader & Studio are documented here.
+All notable changes to Pocket Studio are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for release names.
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-18
+
+- **Complete Rebranding & Workstation Redesign (`POCKET STUDIO` — *Download. Create. Transform.*)**:
+  - Replaced all app name, launcher icon, adaptive icon, cold-start splash screen, Settings & About branding, notifications/logs, and mockup defaults with **POCKET STUDIO**.
+  - Introduced the Pocket Studio visual design system (`#F5F3EE` light paper, `#FFFFFF` panels, `#191B19` ink, `#777A73` graphite, `#176B58` Pine accent, `#D97745` Terracotta secondary accent, `#E6E3DC` hairline dividers) with light & dark themes.
+  - Redesigned Home (masthead, global tool/library search, intake workbench, 3-column Creative Suites index, Studio Deck, telemetry), Download Manager, Library, History, Settings, Sticker Studio canvas, and dedicated tool-specific UIs across all 72 Video/Audio/Image utilities and 4 Mockup Studios.
 
 ## [1.1.0] - 2026-12-18
 
@@ -82,6 +89,7 @@ The first public, signed release.
 - The APK is universal (~55 MB); there are no per-ABI splits.
 - Real device screenshots are not yet included in the repository.
 
-[Unreleased]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hamdanraza433-ai/Media-Tool/releases/tag/v1.0.0

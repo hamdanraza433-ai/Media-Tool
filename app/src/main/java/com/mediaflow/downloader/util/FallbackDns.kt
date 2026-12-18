@@ -10,14 +10,14 @@ import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Resilient DNS resolver for MediaFlow.
+ * Resilient DNS resolver for Pocket Studio.
  * 1. Checks in-memory cache for previously resolved hosts.
  * 2. Tries standard system DNS.
  * 3. Falls back to Google DoH (8.8.8.8 / 8.8.4.4) and Cloudflare DoH (1.1.1.1).
  * 4. Falls back to built-in known IPs for platforms that suffer regional ISP DNS blocking.
  */
 object FallbackDns : Dns {
-    private const val TAG = "MediaFlow-DNS"
+    private const val TAG = "PocketStudio-DNS"
     private val cache = ConcurrentHashMap<String, List<InetAddress>>()
 
     // Known static fallback IPs for critical CDNs frequently blocked by regional ISPs
@@ -88,7 +88,7 @@ object FallbackDns : Dns {
                     connectTimeout = 3000
                     readTimeout = 3000
                     setRequestProperty("Accept", "application/dns-json")
-                    setRequestProperty("User-Agent", "Mozilla/5.0 MediaFlow/1.0")
+                    setRequestProperty("User-Agent", "Mozilla/5.0 PocketStudio/1.1")
                 }
 
                 if (conn.responseCode == 200) {

@@ -19,7 +19,7 @@ import java.io.OutputStream
 
 object MediaStoreUtils {
 
-    const val SUB_FOLDER = "MediaDownloader"
+    const val SUB_FOLDER = "PocketStudio"
     private const val TAG = "MediaStoreUtils"
     private const val PREFS_STORAGE = "mediaflow_storage"
     private const val KEY_CUSTOM_TREE_URI = "custom_tree_uri"
@@ -156,7 +156,7 @@ object MediaStoreUtils {
     }
 
     /**
-     * Creates a URI for non-media documents (e.g. .srt, .vtt subtitles) in Downloads/MediaDownloader.
+     * Creates a URI for non-media documents (e.g. .srt, .vtt subtitles) in Downloads/PocketStudio.
      */
     fun createDocumentUri(
         context: Context,

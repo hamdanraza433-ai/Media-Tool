@@ -28,7 +28,7 @@
         android:supportsRtl="true"
         android:windowSoftInputMode="adjustResize"
         android:usesCleartextTraffic="false"
-        android:theme="@style/Theme.MediaFlowDownloader">
+        android:theme="@style/Theme.PocketStudio">
 
         <activity
             android:name=".MainActivity"

@@ -1,24 +1,19 @@
 package com.mediaflow.downloader.ui.tools
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,54 +23,32 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gif
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.Videocam
-import com.mediaflow.downloader.ui.audio.AudioToolsScreen
-import com.mediaflow.downloader.ui.image.ImageToolsScreen
-import com.mediaflow.downloader.ui.video.VideoToolsScreen
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -94,9 +69,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.mediaflow.downloader.data.model.DownloadItem
+import com.mediaflow.downloader.data.model.MediaType
+import com.mediaflow.downloader.theme.DesignTokens
+import com.mediaflow.downloader.theme.TabularTelemetryStyle
+import com.mediaflow.downloader.ui.audio.AudioToolsScreen
+import com.mediaflow.downloader.ui.components.SpecReadoutCell
+import com.mediaflow.downloader.ui.components.StudioTabItem
+import com.mediaflow.downloader.ui.components.StudioTabStrip
+import com.mediaflow.downloader.ui.components.WorkstationErrorBanner
+import com.mediaflow.downloader.ui.components.WorkstationPanel
+import com.mediaflow.downloader.ui.components.WorkstationSectionHeader
+import com.mediaflow.downloader.ui.image.ImageToolsScreen
+import com.mediaflow.downloader.ui.video.VideoToolsScreen
 import com.mediaflow.downloader.util.FormatUtils
 import com.mediaflow.downloader.util.MediaStoreUtils
-import com.mediaflow.downloader.util.media.AudioOutputFormat
 import com.mediaflow.downloader.util.media.GeneratorMode
 import com.mediaflow.downloader.util.media.StickerAndGifGenerator
 
@@ -104,18 +91,15 @@ import com.mediaflow.downloader.util.media.StickerAndGifGenerator
 fun MediaToolsScreen(
     modifier: Modifier = Modifier,
     initialTab: Int = 0,
+    launchToolKey: String? = null,
+    onLaunchKeyConsumed: () -> Unit = {},
     viewModel: MediaToolsViewModel = viewModel()
 ) {
-    val context = LocalContext.current
-    var selectedToolTab by remember(initialTab) { mutableIntStateOf(initialTab) } // 0 = Videos, 1 = Images, 2 = Audio, 3 = Stickers, 4 = Fake Image Gen
-
+    var selectedToolTab by remember(initialTab) { mutableIntStateOf(initialTab) }
     val recentVideos by viewModel.recentDownloadedVideos.collectAsState()
 
-    // File pickers
-    val audioVideoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let { viewModel.onAudioVideoSelected(it) }
+    LaunchedEffect(initialTab) {
+        selectedToolTab = initialTab
     }
 
     val animVideoPicker = rememberLauncherForActivityResult(
@@ -129,746 +113,75 @@ fun MediaToolsScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // 1. Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AutoFixHigh,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
+        WorkstationSectionHeader(
+            eyebrow = "Pocket Studio Suites",
+            title = when (selectedToolTab) {
+                0 -> "Video Workstation"
+                1 -> "Image Studio"
+                2 -> "Audio Lab"
+                3 -> "Sticker Studio"
+                else -> "Mockup Studios"
             }
+        )
 
-            Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-            Column {
-                Text(
-                    text = "Media Studio",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                )
-                Text(
-                    text = "Video, image, audio, stickers & fake image gen",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
-        }
+        StudioTabStrip(
+            items = listOf(
+                StudioTabItem(0, "Video", Icons.Default.Videocam, "22"),
+                StudioTabItem(1, "Image", Icons.Default.Image, "22"),
+                StudioTabItem(2, "Audio", Icons.Default.Audiotrack, "28"),
+                StudioTabItem(3, "Stickers", Icons.Default.Gif),
+                StudioTabItem(4, "Mockups", Icons.Default.AutoAwesome, "4")
+            ),
+            selectedId = selectedToolTab,
+            onSelect = { selectedToolTab = it }
+        )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // 2. Segmented Mode Tabs: Videos | Images | Audio | Stickers | WA Mockup
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Tab 0: Video Tools
-                val isVideoSelected = selectedToolTab == 0
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isVideoSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { selectedToolTab = 0 }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Videocam,
-                            contentDescription = null,
-                            tint = if (isVideoSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Videos",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isVideoSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isVideoSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-
-                // Tab 1: Image Tools
-                val isImageSelected = selectedToolTab == 1
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isImageSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { selectedToolTab = 1 }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Image,
-                            contentDescription = null,
-                            tint = if (isImageSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Images",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isImageSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isImageSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-
-                // Tab 2: Video to Audio
-                val isAudioSelected = selectedToolTab == 2
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isAudioSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { selectedToolTab = 2 }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Audiotrack,
-                            contentDescription = null,
-                            tint = if (isAudioSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Audio",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isAudioSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isAudioSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-
-                // Tab 3: Video to GIF & Stickers
-                val isAnimSelected = selectedToolTab == 3
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isAnimSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { selectedToolTab = 3 }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Gif,
-                            contentDescription = null,
-                            tint = if (isAnimSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Stickers",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isAnimSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isAnimSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-
-                // Tab 4: Fake Image Gen Studio (WhatsApp & X)
-                val isFakeGenSelected = selectedToolTab == 4
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isFakeGenSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { selectedToolTab = 4 }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = if (isFakeGenSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Fake Image Gen",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isFakeGenSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isFakeGenSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 3. Tab Contents
         when (selectedToolTab) {
-            0 -> {
-                // ==================== TAB 0: COMPREHENSIVE VIDEO TOOLS ====================
-                VideoToolsScreen(
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            1 -> {
-                // ==================== TAB 1: COMPREHENSIVE IMAGE TOOLS ====================
-                ImageToolsScreen(
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            2 -> {
-                // ==================== TAB 2: COMPREHENSIVE AUDIO TOOLS ====================
-                AudioToolsScreen(
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            0 -> VideoToolsScreen(
+                modifier = Modifier.fillMaxSize(),
+                launchToolKey = launchToolKey,
+                onLaunchKeyConsumed = onLaunchKeyConsumed
+            )
+            1 -> ImageToolsScreen(
+                modifier = Modifier.fillMaxSize(),
+                launchToolKey = launchToolKey,
+                onLaunchKeyConsumed = onLaunchKeyConsumed
+            )
+            2 -> AudioToolsScreen(
+                modifier = Modifier.fillMaxSize(),
+                launchToolKey = launchToolKey,
+                onLaunchKeyConsumed = onLaunchKeyConsumed
+            )
             3 -> {
-                // ==================== TAB 3: VIDEO TO GIF & STICKERS ====================
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    VideoToGifStickersSection(
+                    StickerStudioWorkspace(
                         viewModel = viewModel,
                         recentVideos = recentVideos,
                         onPickVideo = { animVideoPicker.launch("video/*") }
                     )
                 }
             }
-            4 -> {
-                // ==================== TAB 4: FAKE IMAGE GEN (WHATSAPP & X MOCKUPS) ====================
-                FakeImageGenScreen(
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            4 -> FakeImageGenScreen(
+                modifier = Modifier.fillMaxSize(),
+                initialPlatformKey = launchToolKey,
+                onKeyConsumed = onLaunchKeyConsumed
+            )
         }
     }
 }
 
 @Composable
-private fun VideoToAudioSection(
+private fun StickerStudioWorkspace(
     viewModel: MediaToolsViewModel,
-    recentVideos: List<com.mediaflow.downloader.data.model.DownloadItem>,
-    onPickVideo: () -> Unit
-) {
-    val context = LocalContext.current
-    val videoUri by viewModel.audioVideoUri.collectAsState()
-    val videoMeta by viewModel.audioVideoMeta.collectAsState()
-    val selectedFormat by viewModel.selectedAudioFormat.collectAsState()
-    val selectedBitrate by viewModel.selectedBitrate.collectAsState()
-    val trimEnabled by viewModel.audioTrimEnabled.collectAsState()
-    val startMs by viewModel.audioStartMs.collectAsState()
-    val endMs by viewModel.audioEndMs.collectAsState()
-    val conversionState by viewModel.audioConversionState.collectAsState()
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Video Source Picker Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (videoUri != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Source Video",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-
-                    Button(
-                        onClick = onPickVideo,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (videoUri == null) "Choose Video" else "Change",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-
-                if (videoMeta != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.VideoFile,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = videoMeta!!.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Duration: ${FormatUtils.formatDuration(videoMeta!!.durationMs / 1000)} • ${videoMeta!!.sampleRate / 1000} kHz",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 11.sp
-                                    )
-                                )
-                            }
-                        }
-                    }
-                } else if (recentVideos.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Or choose from recent downloads:",
-                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(recentVideos) { item ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                ),
-                                modifier = Modifier.clickable {
-                                    item.localUri?.let { viewModel.onAudioVideoSelected(Uri.parse(it)) }
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Movie,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = item.title.take(20),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Format Selection Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = "Select Audio Format",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    AudioOutputFormat.values().forEach { fmt ->
-                        val isSelected = selectedFormat == fmt
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.5.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { viewModel.onAudioFormatChanged(fmt) }
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = fmt.extension.uppercase(),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = when (fmt) {
-                                        AudioOutputFormat.M4A -> "AAC"
-                                        AudioOutputFormat.MP3 -> "Universal"
-                                        AudioOutputFormat.WAV -> "Studio PCM"
-                                        AudioOutputFormat.FLAC -> "Lossless"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Bitrate Selection (for M4A / MP3)
-                if (selectedFormat == AudioOutputFormat.M4A || selectedFormat == AudioOutputFormat.MP3) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "Audio Bitrate",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(128, 192, 256, 320).forEach { kbps ->
-                            val isSelected = selectedBitrate == kbps
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { viewModel.onAudioBitrateChanged(kbps) }
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "$kbps k",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Trimming Switch & Sliders
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCut,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Trim Audio Range (Optional)",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                    Switch(
-                        checked = trimEnabled,
-                        onCheckedChange = { viewModel.onAudioTrimToggled(it) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                    )
-                }
-
-                if (trimEnabled && videoMeta != null && videoMeta!!.durationMs > 0) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val maxDur = videoMeta!!.durationMs.toFloat()
-                    var sliderPos by remember(startMs, endMs) {
-                        mutableStateOf(startMs.toFloat()..endMs.toFloat().coerceAtMost(maxDur))
-                    }
-
-                    RangeSlider(
-                        value = sliderPos,
-                        onValueChange = { range ->
-                            sliderPos = range
-                            viewModel.onAudioTrimRangeChanged(range.start.toLong(), range.endInclusive.toLong())
-                        },
-                        valueRange = 0f..maxDur,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Start: ${FormatUtils.formatDuration(startMs / 1000)}",
-                            style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary)
-                        )
-                        Text(
-                            text = "End: ${FormatUtils.formatDuration(endMs / 1000)}",
-                            style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Primary Convert Button
-        val isProcessing = conversionState is ConversionState.Processing
-        Button(
-            onClick = { viewModel.convertVideoToAudio() },
-            enabled = videoUri != null && !isProcessing,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            if (isProcessing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    strokeWidth = 2.dp
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                val proc = conversionState as ConversionState.Processing
-                Text(
-                    text = "CONVERTING (${proc.percent}%)...",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Audiotrack,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "CONVERT TO ${selectedFormat.extension.uppercase()}",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
-                    )
-                )
-            }
-        }
-
-        // Progress Details
-        if (isProcessing) {
-            val proc = conversionState as ConversionState.Processing
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = proc.status,
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { proc.percent / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-
-        // Success / Result Card
-        if (conversionState is ConversionState.Success) {
-            val success = conversionState as ConversionState.Success
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Audio Ready!",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = success.fileName,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                    Text(
-                        text = "Saved to Music/MediaDownloader directory",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                MediaStoreUtils.openMediaFile(
-                                    context,
-                                    success.outputUri.toString(),
-                                    "audio/*"
-                                )
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "Play", style = MaterialTheme.typography.labelMedium)
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                MediaStoreUtils.shareMediaFile(
-                                    context,
-                                    success.outputUri.toString(),
-                                    "audio/*",
-                                    success.fileName
-                                )
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "Share", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Error Card
-        if (conversionState is ConversionState.Error) {
-            val err = conversionState as ConversionState.Error
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ErrorOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = err.error,
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.error)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VideoToGifStickersSection(
-    viewModel: MediaToolsViewModel,
-    recentVideos: List<com.mediaflow.downloader.data.model.DownloadItem>,
+    recentVideos: List<DownloadItem>,
     onPickVideo: () -> Unit
 ) {
     val context = LocalContext.current
@@ -876,561 +189,441 @@ private fun VideoToGifStickersSection(
     val videoMeta by viewModel.animVideoMeta.collectAsState()
     val selectedMode by viewModel.selectedAnimMode.collectAsState()
     val selectedFps by viewModel.selectedFps.collectAsState()
-    val selectedWidth by viewModel.selectedTargetWidth.collectAsState()
     val selectedSpeed by viewModel.selectedSpeed.collectAsState()
     val cropToSquare by viewModel.cropToSquare.collectAsState()
     val startMs by viewModel.animStartMs.collectAsState()
     val endMs by viewModel.animEndMs.collectAsState()
     val conversionState by viewModel.animConversionState.collectAsState()
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Video Source Picker Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (videoUri != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+    val isSticker = selectedMode != GeneratorMode.ANIMATED_GIF
+    val maxAllowedSec = if (isSticker) 6 else 15
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 1. Dedicated Sticker Canvas & Output Preview Viewport
+        WorkstationPanel(contentPadding = 12.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "STICKER CANVAS",
+                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    )
+                    Text(
+                        text = if (isSticker) "512 × 512 px • ${selectedMode.extension.uppercase()}" else "Animated GIF • ${selectedFps} fps",
+                        style = TabularTelemetryStyle.copy(color = MaterialTheme.colorScheme.primary)
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onPickVideo,
+                    shape = DesignTokens.radiusSm,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(if (videoUri == null) "Select Clip" else "Change Clip", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Checkerboard Canvas Viewport
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .clip(DesignTokens.radiusSm)
+                    .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cell = 14.dp.toPx()
+                    val cols = (size.width / cell).toInt() + 1
+                    val rows = (size.height / cell).toInt() + 1
+                    for (r in 0..rows) {
+                        for (c in 0..cols) {
+                            val isAlt = (r + c) % 2 == 0
+                            drawRect(
+                                color = if (isAlt) Color(0xFFEAE7DF) else Color(0xFFF7F5F0),
+                                topLeft = Offset(c * cell, r * cell),
+                                size = Size(cell, cell)
+                            )
+                        }
+                    }
+                }
+
+                if (conversionState is ConversionState.Success) {
+                    val success = conversionState as ConversionState.Success
+                    AsyncImage(
+                        model = success.outputUri,
+                        contentDescription = "Generated Sticker",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(164.dp)
+                            .clip(DesignTokens.radiusSm)
+                            .border(DesignTokens.hairline, MaterialTheme.colorScheme.primary, DesignTokens.radiusSm)
+                    )
+                } else if (videoMeta != null) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(DesignTokens.radiusSm)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                            .border(DesignTokens.hairline, MaterialTheme.colorScheme.outline, DesignTokens.radiusSm)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Movie,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = videoMeta!!.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${videoMeta!!.width}×${videoMeta!!.height} • ${FormatUtils.formatDurationMs(videoMeta!!.durationMs)}",
+                            style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.Gif,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Select a video clip to load sticker canvas",
+                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                    }
+                }
+            }
+
+            if (videoMeta == null && recentVideos.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "RECENT VIDEO DOWNLOADS",
+                    style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(recentVideos) { item ->
+                        Surface(
+                            shape = DesignTokens.radiusXs,
+                            color = MaterialTheme.colorScheme.background,
+                            border = BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .clip(DesignTokens.radiusXs)
+                                .clickable {
+                                    item.localUri?.let { viewModel.onAnimVideoSelected(Uri.parse(it)) }
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(item.title.take(18), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Frame & Clip Timeline Controls
+        WorkstationPanel(contentPadding = 12.dp) {
+            Text(
+                text = "OUTPUT FORMAT PRESET",
+                style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GeneratorMode.values().forEach { mode ->
+                    val isSelected = selectedMode == mode
+                    Surface(
+                        shape = DesignTokens.radiusSm,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                        border = BorderStroke(
+                            DesignTokens.hairline,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(DesignTokens.radiusSm)
+                            .clickable { viewModel.onAnimModeChanged(mode) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = when (mode) {
+                                    GeneratorMode.WHATSAPP_STICKER -> "WhatsApp"
+                                    GeneratorMode.TELEGRAM_STICKER -> "Telegram"
+                                    GeneratorMode.ANIMATED_GIF -> "GIF"
+                                    GeneratorMode.GIF_STICKER -> "Square"
+                                },
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            )
+                            Text(
+                                text = mode.extension.uppercase(),
+                                style = TabularTelemetryStyle.copy(
+                                    fontSize = 9.5.sp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SpecReadoutCell(label = "Start", value = "%.1fs".format(startMs / 1000f))
+                SpecReadoutCell(
+                    label = "Selected Span",
+                    value = "%.1fs / %ds max".format((endMs - startMs) / 1000f, maxAllowedSec),
+                    accent = MaterialTheme.colorScheme.primary
+                )
+                SpecReadoutCell(label = "End", value = "%.1fs".format(endMs / 1000f))
+            }
+
+            if (videoMeta != null && videoMeta!!.durationMs > 0) {
+                val maxDur = videoMeta!!.durationMs.coerceAtLeast(1000L).toFloat()
+                val maxAllowedMs = maxAllowedSec * 1000f
+                var sliderRange by remember(startMs, endMs, maxDur) {
+                    val s = startMs.toFloat().coerceIn(0f, (maxDur - 400f).coerceAtLeast(0f))
+                    val e = endMs.toFloat().coerceIn((s + 400f).coerceAtMost(maxDur), maxDur)
+                    mutableStateOf(s..e)
+                }
+
+                RangeSlider(
+                    value = sliderRange,
+                    onValueChange = { range ->
+                        val clampedStart = range.start
+                        val clampedEnd = if (range.endInclusive - clampedStart > maxAllowedMs) {
+                            (clampedStart + maxAllowedMs).coerceAtMost(maxDur)
+                        } else {
+                            range.endInclusive.coerceAtLeast((clampedStart + 400f).coerceAtMost(maxDur))
+                        }
+                        sliderRange = clampedStart..clampedEnd
+                        viewModel.onAnimTrimRangeChanged(clampedStart.toLong(), clampedEnd.toLong())
+                    },
+                    valueRange = 0f..maxDur,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Load a clip to unlock timeline trim points.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Frame Rate & Speed Export Matrix
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("FRAME RATE", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(10, 15, 20).forEach { fps ->
+                            val isSelected = selectedFps == fps
+                            Surface(
+                                shape = DesignTokens.radiusXs,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                                border = BorderStroke(
+                                    DesignTokens.hairline,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .clip(DesignTokens.radiusXs)
+                                    .clickable { viewModel.onAnimFpsChanged(fps) }
+                            ) {
+                                Text(
+                                    text = "${fps}fps",
+                                    style = TabularTelemetryStyle.copy(
+                                        fontSize = 11.sp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("PLAYBACK SPEED", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(0.75f, 1.0f, 1.5f).forEach { spd ->
+                            val isSelected = selectedSpeed == spd
+                            Surface(
+                                shape = DesignTokens.radiusXs,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
+                                border = BorderStroke(
+                                    DesignTokens.hairline,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .clip(DesignTokens.radiusXs)
+                                    .clickable { viewModel.onAnimSpeedChanged(spd) }
+                            ) {
+                                Text(
+                                    text = "${spd}x",
+                                    style = TabularTelemetryStyle.copy(
+                                        fontSize = 11.sp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isSticker) {
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "Source Video",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-
-                    Button(
-                        onClick = onPickVideo,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Center-Crop Square Fill (512×512)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = if (videoUri == null) "Choose Video" else "Change",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            text = if (cropToSquare) "Crops clip to fill the full 512×512 square" else "Letterboxed with transparent margins",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         )
                     }
-                }
-
-                if (videoMeta != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Videocam,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = videoMeta!!.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Duration: ${FormatUtils.formatDurationMs(videoMeta!!.durationMs)} • ${videoMeta!!.width}x${videoMeta!!.height}",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 11.sp
-                                    )
-                                )
-                            }
-                        }
-                    }
-                } else if (recentVideos.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Or choose from recent downloads:",
-                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Switch(
+                        checked = cropToSquare,
+                        onCheckedChange = { viewModel.onCropToSquareToggled(it) }
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(recentVideos) { item ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                ),
-                                modifier = Modifier.clickable {
-                                    item.localUri?.let { viewModel.onAnimVideoSelected(Uri.parse(it)) }
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Movie,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = item.title.take(20),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
 
-        // Mode & Preset Selector Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = "Output Mode & Preset",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    GeneratorMode.values().forEach { mode ->
-                        val isSelected = selectedMode == mode
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.5.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { viewModel.onAnimModeChanged(mode) }
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = when (mode) {
-                                        GeneratorMode.WHATSAPP_STICKER -> "WhatsApp"
-                                        GeneratorMode.TELEGRAM_STICKER -> "Telegram"
-                                        GeneratorMode.ANIMATED_GIF -> "GIF"
-                                        GeneratorMode.GIF_STICKER -> "Sticker"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = mode.extension.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Trimmer Controls
-                Spacer(modifier = Modifier.height(14.dp))
-                val isSticker = selectedMode != GeneratorMode.ANIMATED_GIF
-                val maxAllowedSec = if (isSticker) 6 else 15
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Time Range (Max $maxAllowedSec seconds)",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-
-                    val selectedDurSec = ((endMs - startMs) / 1000f)
-                    Text(
-                        text = "Duration: %.1fs".format(selectedDurSec),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
-
-                if (videoMeta != null && videoMeta!!.durationMs > 0) {
-                    val maxDur = videoMeta!!.durationMs.coerceAtLeast(1000L).toFloat()
-                    val maxAllowedMs = maxAllowedSec * 1000f
-                    var sliderRange by remember(startMs, endMs, maxDur) {
-                        val s = startMs.toFloat().coerceIn(0f, (maxDur - 400f).coerceAtLeast(0f))
-                        val e = endMs.toFloat().coerceIn((s + 400f).coerceAtMost(maxDur), maxDur)
-                        mutableStateOf(s..e)
-                    }
-
-                    RangeSlider(
-                        value = sliderRange,
-                        onValueChange = { range ->
-                            val clampedStart = range.start
-                            val clampedEnd = if (range.endInclusive - clampedStart > maxAllowedMs) {
-                                (clampedStart + maxAllowedMs).coerceAtMost(maxDur)
-                            } else {
-                                range.endInclusive.coerceAtLeast((clampedStart + 400f).coerceAtMost(maxDur))
-                            }
-                            sliderRange = clampedStart..clampedEnd
-                            viewModel.onAnimTrimRangeChanged(clampedStart.toLong(), clampedEnd.toLong())
-                        },
-                        valueRange = 0f..maxDur,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Start: %.1fs".format(startMs / 1000f),
-                            style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary)
-                        )
-                        Text(
-                            text = "End: %.1fs".format(endMs / 1000f),
-                            style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary)
-                        )
-                    }
-                }
-
-                // FPS & Speed Options
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Frame Rate Chips
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Frame Rate (FPS)",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(10, 15, 20).forEach { fps ->
-                                val isSelected = selectedFps == fps
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    modifier = Modifier.clickable { viewModel.onAnimFpsChanged(fps) }
-                                ) {
-                                    Text(
-                                        text = "$fps fps",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Playback Speed Chips
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Speed Multiplier",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(0.75f, 1.0f, 1.5f).forEach { spd ->
-                                val isSelected = selectedSpeed == spd
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    modifier = Modifier.clickable { viewModel.onAnimSpeedChanged(spd) }
-                                ) {
-                                    Text(
-                                        text = "${spd}x",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Square Crop Toggle for Stickers
-                if (isSticker) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Crop to Fill Square (512x512)",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = if (cropToSquare) "Fills the square canvas" else "Maintains aspect ratio with transparent borders",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 11.sp
-                                )
-                            )
-                        }
-                        Switch(
-                            checked = cropToSquare,
-                            onCheckedChange = { viewModel.onCropToSquareToggled(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Primary Generate Button
         val isProcessing = conversionState is ConversionState.Processing
         Button(
             onClick = { viewModel.generateGifOrSticker() },
             enabled = videoUri != null && !isProcessing,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                .height(DesignTokens.controlHeight),
+            shape = DesignTokens.radiusSm
         ) {
             if (isProcessing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    strokeWidth = 2.dp
-                )
-                Spacer(modifier = Modifier.width(10.dp))
                 val proc = conversionState as ConversionState.Processing
-                Text(
-                    text = "GENERATING (${proc.percent}%)...",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.AutoFixHigh,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "GENERATE ${selectedMode.displayName.uppercase()}",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
-                    )
-                )
+                Text("Encoding (${proc.percent}%)...", style = TabularTelemetryStyle.copy(color = MaterialTheme.colorScheme.onPrimary))
+            } else {
+                Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Export ${selectedMode.displayName}", style = MaterialTheme.typography.labelLarge)
             }
         }
 
-        // Progress Details
         if (isProcessing) {
             val proc = conversionState as ConversionState.Processing
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = proc.status,
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { proc.percent / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+            WorkstationPanel(contentPadding = 12.dp) {
+                Text(proc.status, style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { proc.percent / 100f },
+                    modifier = Modifier.fillMaxWidth().height(4.dp)
+                )
             }
         }
 
-        // Result & Live Preview Card
         if (conversionState is ConversionState.Success) {
             val success = conversionState as ConversionState.Success
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                ),
-                modifier = Modifier.fillMaxWidth()
+            WorkstationPanel(
+                borderColor = MaterialTheme.colorScheme.primary,
+                contentPadding = 12.dp
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "${selectedMode.displayName} Created!",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Animated Preview Box
-                    Box(
-                        modifier = Modifier
-                            .size(180.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.1f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AsyncImage(
-                            model = success.outputUri,
-                            contentDescription = "Generated Animation",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = success.fileName,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = "Saved to ${MediaStoreUtils.getStorageDisplayPath(context, com.mediaflow.downloader.data.model.MediaType.IMAGE)}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Share Buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                StickerAndGifGenerator.shareSticker(context, success.outputUri, "com.whatsapp")
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "WhatsApp", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                StickerAndGifGenerator.shareSticker(context, success.outputUri)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "Share All", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
-                }
-            }
-        }
-
-        // Error Card
-        if (conversionState is ConversionState.Error) {
-            val err = conversionState as ConversionState.Error
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ErrorOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = err.error,
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.error)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${selectedMode.displayName} Ready", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary))
+                        Text(
+                            text = "${success.fileName} • ${MediaStoreUtils.getStorageDisplayPath(context, MediaType.IMAGE)}",
+                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { StickerAndGifGenerator.shareSticker(context, success.outputUri, "com.whatsapp") },
+                        shape = DesignTokens.radiusSm,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Send to WhatsApp", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = { StickerAndGifGenerator.shareSticker(context, success.outputUri) },
+                        shape = DesignTokens.radiusSm,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Share", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
+
+        if (conversionState is ConversionState.Error) {
+            WorkstationErrorBanner(
+                title = "Sticker Encoding Failed",
+                message = (conversionState as ConversionState.Error).error
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }

@@ -23,7 +23,7 @@ https://github.com/hamdanraza433-ai/Media-Tool/releases/latest/download/MediaFlo
 
 3. Open the downloaded file. If Android blocks it, allow **Install unknown apps** for your browser or file manager, then retry.
 4. On Android 13+, grant the notification permission if you want system notifications. You can skip it.
-5. Launch MediaFlow.
+5. Launch Pocket Studio.
 
 The distributed APK is signed. If you previously installed a differently signed build, uninstall it first — Android will reject an update signed with another key.
 
@@ -42,10 +42,10 @@ If `apksigner` is available:
 ## First run
 
 1. **Storage.** By default, finished files go to the standard media collections:
-   - `Movies/MediaDownloader`
-   - `Music/MediaDownloader`
-   - `Pictures/MediaDownloader`
-   - non-media files to `Downloads/MediaDownloader`
+   - `Movies/PocketStudio`
+   - `Music/PocketStudio`
+   - `Pictures/PocketStudio`
+   - non-media files to `Downloads/PocketStudio`
 
    To use another folder, open **Settings → Storage & File Locations → Choose Directory** and pick a folder through the system picker. The grant is persisted.
 2. **Paste a link.** Open Home, paste a URL, and tap **Analyze**. Use the share sheet from another app if you prefer.
@@ -140,7 +140,7 @@ The workflow does not create GitHub Releases. Publishing is a manual step.
 
 ### “App not installed” or “Package appears to be invalid”
 
-- Uninstall any existing MediaFlow build signed with a different key.
+- Uninstall any existing Pocket Studio / MediaFlow build signed with a different key.
 - Confirm you are on Android 7.0 or newer.
 - Make sure the APK finished downloading (about 55 MB).
 - Some file managers corrupt large APKs; download again with a browser.
@@ -190,4 +190,4 @@ Grant the microphone permission when prompted. Speech-to-text availability depen
 
 ## Uninstall
 
-Uninstalling removes the app and its private database/cache. Files already written to `Movies/MediaDownloader`, `Music/MediaDownloader`, `Pictures/MediaDownloader`, or your chosen SAF folder remain until you delete them.
+Uninstalling removes the app and its private database/cache. Files already written to `Movies/PocketStudio`, `Music/PocketStudio`, `Pictures/PocketStudio`, or your chosen SAF folder remain until you delete them.

@@ -2,7 +2,7 @@
 
 ## General
 
-### Is MediaFlow free?
+### Is Pocket Studio free?
 
 Yes. There are no ads, subscriptions, or in-app purchases. The source is public but the licence is proprietary: you may view and contribute, but redistribution or commercial use needs written permission. See [LICENSE](../LICENSE).
 
@@ -32,20 +32,20 @@ It bundles FFmpeg, ML Kit selfie segmentation, Media3/ExoPlayer, Compose, and na
 
 By default:
 
-- video → `Movies/MediaDownloader`
-- audio → `Music/MediaDownloader`
-- images → `Pictures/MediaDownloader`
-- subtitles and other documents → `Downloads/MediaDownloader`
+- video → `Movies/PocketStudio`
+- audio → `Music/PocketStudio`
+- images → `Pictures/PocketStudio`
+- subtitles and other documents → `Downloads/PocketStudio`
 
 You can choose a custom folder in **Settings → Storage & File Locations**. See [INSTALLATION.md](INSTALLATION.md).
 
 ### Why does Instagram fail?
 
-Public posts, reels, photos, and multi-item carousels use Instagram’s Polaris Web GraphQL extractor (`v1.1.0+`). However, private accounts, 24-hour Stories, age-gated posts, and IP-level rate limits (`HTTP 429`) are restricted upstream by Instagram and require an authenticated session, which MediaFlow does not collect.
+Public posts, reels, photos, and multi-item carousels use Instagram’s Polaris Web GraphQL extractor (`v1.1.0+`). However, private accounts, 24-hour Stories, age-gated posts, and IP-level rate limits (`HTTP 429`) are restricted upstream by Instagram and require an authenticated session, which Pocket Studio does not collect.
 
 ### Why does YouTube fail with 403 or “no formats”?
 
-YouTube periodically changes its player response and blocks clients. MediaFlow tries the InnerTube Android client, Piped, and Invidious. If all are rejected, the link cannot be downloaded until an extractor update ships. Signed media URLs also expire; analyse the link again before retrying.
+YouTube periodically changes its player response and blocks clients. Pocket Studio tries the InnerTube Android client, Piped, and Invidious. If all are rejected, the link cannot be downloaded until an extractor update ships. Signed media URLs also expire; analyse the link again before retrying.
 
 ### Can I download private, age-restricted, or DRM-protected content?
 
@@ -87,7 +87,7 @@ Yes. It uses the bundled ML Kit selfie-segmentation model. It is optimized for p
 
 ### Why is speech-to-text sometimes online?
 
-Android's `SpeechRecognizer` is a system service. Some devices run it on-device; others use the vendor's cloud service. MediaFlow does not control or receive that audio. Text-to-speech likewise uses the installed system engine.
+Android's `SpeechRecognizer` is a system service. Some devices run it on-device; others use the vendor's cloud service. Pocket Studio does not control or receive that audio. Text-to-speech likewise uses the installed system engine.
 
 ### Do the Settings switches work?
 

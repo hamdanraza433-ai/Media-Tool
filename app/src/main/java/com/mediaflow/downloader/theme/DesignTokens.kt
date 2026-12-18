@@ -4,10 +4,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
 object DesignTokens {
-    val radiusXs = RoundedCornerShape(6.dp)
-    val radiusSm = RoundedCornerShape(10.dp)
-    val radiusMd = RoundedCornerShape(14.dp)
-    val radiusLg = RoundedCornerShape(18.dp)
+    val radiusXs = RoundedCornerShape(4.dp)
+    val radiusSm = RoundedCornerShape(6.dp)
+    val radiusMd = RoundedCornerShape(8.dp)
+    val radiusLg = RoundedCornerShape(10.dp)
 
     val spaceXs = 4.dp
     val spaceSm = 8.dp
@@ -15,6 +15,8 @@ object DesignTokens {
     val spaceLg = 16.dp
     val spaceXl = 20.dp
 
-    val controlHeight = 48.dp
-    val iconButtonSize = 48.dp
+    val hairline = 1.dp
+    val controlHeight = 46.dp
+    val compactControlHeight = 38.dp
+    val iconButtonSize = 44.dp
 }

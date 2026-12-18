@@ -95,6 +95,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mediaflow.downloader.theme.DesignTokens
+import com.mediaflow.downloader.ui.components.PocketStudioLogoMark
+import com.mediaflow.downloader.ui.components.WorkstationSectionHeader
 import com.mediaflow.downloader.util.FormatUtils
 
 @Composable
@@ -175,45 +178,10 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         // 1. Screen Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column {
-                Text(
-                    text = "Settings & Preferences",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                )
-                Text(
-                    text = "Personalize downloads, storage & processing engines",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
-        }
+        WorkstationSectionHeader(
+            eyebrow = "Preferences",
+            title = "Settings"
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -602,32 +570,19 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // 9. ABOUT & LEGAL
-        SettingsGroup(title = "ABOUT MEDIAFLOW") {
+        SettingsGroup(title = "ABOUT POCKET STUDIO") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                PocketStudioLogoMark(size = 44.dp)
 
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column {
                     Text(
-                        text = "MediaFlow Downloader & Studio",
+                        text = "Pocket Studio",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        text = "Version 1.0.0 (Build 100 • Production Release)",
+                        text = "Download. Create. Transform. • v1.2.0 (Build 3)",
                         style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                     )
                 }
@@ -636,7 +591,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "Universal high-performance media downloader, video processor, audio workstation, and image studio for Android. Completely private, on-device extraction and transformation with zero telemetry or data harvesting.",
+                text = "On-device media downloader, video workstation, audio lab, image suite, sticker creator, and social mockup studios for Android with zero accounts or telemetry.",
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 18.sp
@@ -839,7 +794,7 @@ fun SettingsScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "1. Zero Data Collection:\nMediaFlow Downloader does not collect, track, or share any personal data, media links, files, or telemetry.\n\n" +
+                        text = "1. Zero Data Collection:\nPocket Studio does not collect, track, or share any personal data, media links, files, or telemetry.\n\n" +
                                 "2. Local On-Device Processing:\nAll downloads, transcoding, audio extraction, image modifications, and AI background removals are performed 100% locally on your device.\n\n" +
                                 "3. Storage & Permissions:\nStorage permissions are strictly used to read and save user-selected files into your Android media library or chosen directory.",
                         style = MaterialTheme.typography.bodySmall,
@@ -863,7 +818,7 @@ fun SettingsScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "MediaFlow Downloader is a general-purpose utility designed for personal backup, processing, and media management of content you own or have permission to access.\n\n" +
+                        text = "Pocket Studio is a general-purpose utility designed for personal backup, processing, and media management of content you own or have permission to access.\n\n" +
                                 "Users are solely responsible for ensuring their usage complies with relevant intellectual property laws, terms of service of respective media hosts, and local copyright regulations.",
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 18.sp
@@ -898,9 +853,9 @@ private fun SettingsGroup(
         )
 
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = DesignTokens.radiusMd,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            border = androidx.compose.foundation.BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 content()

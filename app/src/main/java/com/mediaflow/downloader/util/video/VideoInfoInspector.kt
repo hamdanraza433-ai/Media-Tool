@@ -314,7 +314,7 @@ object VideoInfoInspector {
             color = Color.rgb(180, 190, 205)
             textSize = 16f
         }
-        canvas.drawText("MediaFlow Contact Sheet: ${details.fileName}", padding.toFloat(), 32f, headerTitlePaint)
+        canvas.drawText("Pocket Studio Contact Sheet: ${details.fileName}", padding.toFloat(), 32f, headerTitlePaint)
         canvas.drawText("Resolution: ${displayW}x${displayH} | Duration: ${details.durationFormatted} | Codec: ${details.videoCodec} / ${details.audioCodec}", padding.toFloat(), 58f, headerSubPaint)
 
         // Tile timestamp badge paint

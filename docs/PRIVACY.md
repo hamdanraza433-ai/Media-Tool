@@ -2,7 +2,7 @@
 
 **Last updated: 14 December 2026**
 
-MediaFlow Downloader & Studio is a local Android application. It has no accounts, no advertising SDKs, no analytics, no crash reporting, and no server operated by the project. This document explains exactly what stays on your device and what leaves it when you ask the app to fetch a link.
+Pocket Studio is a local Android application. It has no accounts, no advertising SDKs, no analytics, no crash reporting, and no server operated by the project. This document explains exactly what stays on your device and what leaves it when you ask the app to fetch a link.
 
 The summary used inside the app is intentionally short; this document is the complete version.
 
@@ -18,7 +18,7 @@ The summary used inside the app is intentionally short; this document is the com
 | Preferences (theme, storage folder, toggles) | `SharedPreferences` | Remember your choices | Clear app data or uninstall |
 | Saved news mockup drafts | `SharedPreferences` (`fakegen_news_presets`) | Reload a mockup | Delete drafts in the studio, clear app data |
 | Temporary download/transcode files | App cache | Streaming, muxing, conversion | Settings → Clear cache, or app cleanup |
-| Finished media | `Movies/MediaDownloader`, `Music/MediaDownloader`, `Pictures/MediaDownloader`, `Downloads/MediaDownloader`, or your chosen SAF folder | Your files | Delete from the app, gallery, or a file manager |
+| Finished media | `Movies/PocketStudio`, `Music/PocketStudio`, `Pictures/PocketStudio`, `Downloads/PocketStudio`, or your chosen SAF folder | Your files | Delete from the app, gallery, or a file manager |
 | Diagnostics written with `android.util.Log` | Android log buffer | Debugging | Cleared by the system on reboot; not uploaded anywhere |
 
 Android cloud backup and device-to-device transfer are **disabled** for all app data (`allowBackup=false` plus explicit exclusions for shared preferences, databases, and files). Uninstalling the app removes its private database, preferences, and cache. Media already written to shared collections remains until you delete it.
@@ -84,7 +84,7 @@ Two system features can involve a vendor service:
 - **Text-to-speech** uses the TTS engine installed on your device.
 - **Speech-to-text** uses Android's `SpeechRecognizer`. Depending on the device and language pack, recognition may run on-device or through the device vendor's speech service, which could use the network.
 
-MediaFlow does not receive or store audio from those system services. Review your device vendor's privacy settings if you need on-device-only recognition.
+Pocket Studio does not receive or store audio from those system services. Review your device vendor's privacy settings if you need on-device-only recognition.
 
 ## 6. Files and sharing
 
@@ -104,11 +104,11 @@ No method of transmission or storage is perfectly secure. Use the app on a trust
 
 ## 8. Children
 
-MediaFlow is a general-purpose media utility, not directed at children under 13. It does not knowingly collect personal information from anyone.
+Pocket Studio is a general-purpose media utility, not directed at children under 13. It does not knowingly collect personal information from anyone.
 
 ## 9. Your responsibilities
 
-MediaFlow does not host media. It fetches content from the platform you point it at. You are responsible for complying with copyright law and each platform's terms of service. Do not use the app to redistribute content you do not own or have permission to use.
+Pocket Studio does not host media. It fetches content from the platform you point it at. You are responsible for complying with copyright law and each platform's terms of service. Do not use the app to redistribute content you do not own or have permission to use.
 
 ## 10. Changes
 

@@ -1,6 +1,6 @@
 # Features
 
-This document describes what MediaFlow 1.0 actually ships. Tool counts come from the registries in `ui/video`, `ui/audio`, and `ui/image`; platform behaviour comes from the extractors in `platform/`. If a capability is limited or unfinished, it is called out rather than marketed away.
+This document describes what Pocket Studio actually ships. Tool counts come from the registries in `ui/video`, `ui/audio`, and `ui/image`; platform behaviour comes from the extractors in `platform/`. If a capability is limited or unfinished, it is called out rather than marketed away.
 
 ## At a glance
 
@@ -74,10 +74,10 @@ General boundaries: DRM-protected content, paid/login-required content, deleted 
 - Resumes HTTP transfers with a `Range` request when the server supports `206 Partial Content`; if the server ignores the range, the partial file is restarted safely.
 - Stores state in Room and exposes it through `StateFlow`.
 - Writes finished media to `MediaStore` by default:
-  - `Movies/MediaDownloader`
-  - `Music/MediaDownloader`
-  - `Pictures/MediaDownloader`
-  - non-media files such as subtitles go to `Downloads/MediaDownloader`
+  - `Movies/PocketStudio`
+  - `Music/PocketStudio`
+  - `Pictures/PocketStudio`
+  - non-media files such as subtitles go to `Downloads/PocketStudio`
 - Supports a custom folder chosen through the Storage Access Framework (persisted URI permission).
 - Runs a cleanup pass for stale temporary files.
 - Can open the system Downloads view or share a finished file through `FileProvider`.

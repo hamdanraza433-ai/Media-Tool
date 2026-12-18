@@ -130,7 +130,7 @@ class XMockupViewModel(application: Application) : AndroidViewModel(application)
             _exportState.value = if (result.isSuccess) {
                 XExportState.Success(
                     outputUri = result.getOrThrow(),
-                    details = "Exported HD X ${snapshot.mode.title} (${format.name}) to Pictures/MediaDownloader"
+                    details = "Exported HD X ${snapshot.mode.title} (${format.name}) to Pictures/PocketStudio"
                 )
             } else {
                 XExportState.Error(result.exceptionOrNull()?.message ?: "Export failed")

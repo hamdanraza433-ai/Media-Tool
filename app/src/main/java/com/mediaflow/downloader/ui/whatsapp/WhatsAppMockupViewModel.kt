@@ -229,7 +229,7 @@ class WhatsAppMockupViewModel(application: Application) : AndroidViewModel(appli
             _exportState.value = if (result.isSuccess) {
                 WhatsAppExportState.Success(
                     outputUri = result.getOrThrow(),
-                    details = "Exported ${WhatsAppMockupRenderer.EXPORT_WIDTH}×${WhatsAppMockupRenderer.EXPORT_HEIGHT} ${format.name} to Pictures/MediaDownloader"
+                    details = "Exported ${WhatsAppMockupRenderer.EXPORT_WIDTH}×${WhatsAppMockupRenderer.EXPORT_HEIGHT} ${format.name} to Pictures/PocketStudio"
                 )
             } else {
                 WhatsAppExportState.Error(result.exceptionOrNull()?.message ?: "Export failed")

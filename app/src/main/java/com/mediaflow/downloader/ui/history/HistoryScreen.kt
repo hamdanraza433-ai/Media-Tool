@@ -49,7 +49,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mediaflow.downloader.theme.DesignTokens
 import com.mediaflow.downloader.ui.components.DownloadItemCard
+import com.mediaflow.downloader.ui.components.WorkstationEmptyState
+import com.mediaflow.downloader.ui.components.WorkstationSectionHeader
 import com.mediaflow.downloader.util.MediaStoreUtils
 
 @Composable
@@ -73,29 +76,22 @@ fun HistoryScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 8.dp),
+                .padding(top = 12.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = "History",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = "${historyItems.size} items recorded",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
-            }
+            WorkstationSectionHeader(
+                eyebrow = "${historyItems.size} Recorded",
+                title = "Download History",
+                modifier = Modifier.weight(1f)
+            )
 
             if (historyItems.isNotEmpty()) {
                 IconButton(onClick = { showClearDialog = true }) {
                     Icon(
                         imageVector = Icons.Default.DeleteSweep,
                         contentDescription = "Clear History",
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                        tint = MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -155,42 +151,12 @@ fun HistoryScreen(
 
         // History Content
         if (historyItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 60.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = if (searchQuery.isNotBlank()) "No matching results" else "No download history",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (searchQuery.isNotBlank()) "Try searching for a different keyword"
-                        else "Completed downloads will appear here for easy playback.",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-            }
+            WorkstationEmptyState(
+                icon = Icons.Default.History,
+                title = if (searchQuery.isNotBlank()) "No matching records" else "No download history",
+                description = if (searchQuery.isNotBlank()) "Try another keyword or platform filter."
+                else "Completed downloads will appear here for quick playback."
+            )
         } else {
             // Group by Date
             val now = System.currentTimeMillis()

@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="assets/banners/readme-header.png" alt="MediaFlow Downloader and Creative Studio — Download. Convert. Create. All on-device." width="100%" />
+<img src="assets/banners/readme-header.png" alt="Pocket Studio — Download. Create. Transform." width="100%" />
 
 <br />
 
-**A native Android media downloader and on-device creative suite.**
-Paste a link, pick a quality, then trim, convert, compress, caption, or turn it into a mockup — without uploading your files anywhere.
+**Pocket Studio — Download. Create. Transform.**
+A native Android media workstation with a multi-platform downloader, 72 offline processing utilities, Sticker Studio, and 4 mockup studios — running completely on your device.
 
 <br />
 
@@ -27,9 +27,9 @@ Paste a link, pick a quality, then trim, convert, compress, caption, or turn it 
 
 ---
 
-## Why MediaFlow
+## Why Pocket Studio
 
-Most downloaders stop at “save file”. MediaFlow keeps going.
+Most downloaders stop at “save file”. Pocket Studio combines a full download queue with an on-device creative workstation.
 
 | Capability | What it means |
 |---|---|
@@ -70,7 +70,7 @@ See [Installation](docs/INSTALLATION.md) for first-run storage setup, signature 
 
 ## What’s inside
 
-<img src="assets/banners/feature-graphic.png" alt="MediaFlow feature graphic: download from 8 sources, manage a queue and library, convert with 72+ tools, and create mockups" width="100%" />
+<img src="assets/banners/feature-graphic.png" alt="Pocket Studio feature graphic: download from 8 sources, manage a queue and library, convert with 72+ tools, and create mockups" width="100%" />
 
 ### Downloader
 
@@ -80,7 +80,7 @@ See [Installation](docs/INSTALLATION.md) for first-run storage setup, signature 
 - Share-sheet intake and clipboard detection
 - Separate video + audio streams muxed into MP4 with `MediaMuxer`
 - M4A stream copy or WAV decode for audio-only requests
-- Files written through `MediaStore` or a custom Storage Access Framework folder
+- Files written through `MediaStore` (`PocketStudio`) or a custom Storage Access Framework folder
 
 ### Download manager
 
@@ -198,7 +198,7 @@ Signing credentials are read from a local `keystore.properties` file, which is e
 
 - No accounts, advertising, analytics, crash reporting, or telemetry.
 - Download history, preferences, and drafts are stored locally; Android backup and device transfer are disabled.
-- Files are saved to `Movies/MediaDownloader`, `Music/MediaDownloader`, `Pictures/MediaDownloader`, or a folder you choose.
+- Files are saved to `Movies/PocketStudio`, `Music/PocketStudio`, `Pictures/PocketStudio`, or a folder you choose.
 - Network requests go to the platform you point the app at, plus public mirror services used for extraction. The exact host list and DNS fallback behaviour are documented in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ---
@@ -240,7 +240,7 @@ Security issues should be reported privately through [GitHub Security Advisories
 
 ## Credits
 
-MediaFlow stands on open-source work:
+Pocket Studio stands on open-source work:
 
 - [AndroidX / Jetpack Compose](https://developer.android.com/jetpack) and [Material 3](https://m3.material.io/)
 - [Kotlin](https://kotlinlang.org/), [Coroutines](https://github.com/Kotlin/kotlinx.coroutines)
@@ -250,7 +250,7 @@ MediaFlow stands on open-source work:
 - [Media3 / ExoPlayer](https://github.com/androidx/media), [AndroidSVG](https://github.com/BigBadaboom/androidsvg)
 - Community extraction mirrors: Piped, Invidious, tikwm, tikmate, fxtwitter, vxtwitter, fixupx
 
-MediaFlow is not affiliated with YouTube, Instagram, TikTok, X, Facebook, Pinterest, Reddit, or WhatsApp. All trademarks belong to their respective owners.
+Pocket Studio is not affiliated with YouTube, Instagram, TikTok, X, Facebook, Pinterest, Reddit, or WhatsApp. All trademarks belong to their respective owners.
 
 ---
 
@@ -262,7 +262,7 @@ The repository is public for review and contributions. Use, copying, modificatio
 
 ## Disclaimer
 
-MediaFlow does not host or own any media. Use it only for content you own or are authorized to download, and comply with copyright law and each platform’s terms of service. The software is provided “as is”, without warranty of any kind.
+Pocket Studio does not host or own any media. Use it only for content you own or are authorized to download, and comply with copyright law and each platform’s terms of service. The software is provided “as is”, without warranty of any kind.
 
 <div align="center">
 <br />

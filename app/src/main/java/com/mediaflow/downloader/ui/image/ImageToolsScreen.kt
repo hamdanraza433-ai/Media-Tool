@@ -3,15 +3,13 @@ package com.mediaflow.downloader.ui.image
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,11 +19,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.BrandingWatermark
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.RotateRight
@@ -35,6 +33,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -45,16 +45,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.mediaflow.downloader.util.FormatUtils
+import com.mediaflow.downloader.theme.DesignTokens
+import com.mediaflow.downloader.theme.MonoCodeStyle
+import com.mediaflow.downloader.theme.TabularTelemetryStyle
+import com.mediaflow.downloader.ui.components.SpecReadoutCell
+import com.mediaflow.downloader.ui.components.StudioTabItem
+import com.mediaflow.downloader.ui.components.StudioTabStrip
+import com.mediaflow.downloader.ui.components.WorkstationEmptyState
+import com.mediaflow.downloader.ui.components.WorkstationErrorBanner
+import com.mediaflow.downloader.ui.components.WorkstationPanel
 import com.mediaflow.downloader.util.MediaStoreUtils
 import com.mediaflow.downloader.util.image.*
 
 @Composable
 fun ImageToolsScreen(
     modifier: Modifier = Modifier,
+    launchToolKey: String? = null,
+    onLaunchKeyConsumed: () -> Unit = {},
     viewModel: ImageToolsViewModel = viewModel()
 ) {
     val activeTool by viewModel.activeTool.collectAsState()
+
+    LaunchedEffect(launchToolKey) {
+        if (!launchToolKey.isNullOrBlank()) {
+            val matched = ImageToolType.entries.firstOrNull { it.name == launchToolKey }
+            if (matched != null) {
+                viewModel.selectTool(matched)
+                onLaunchKeyConsumed()
+            }
+        }
+    }
 
     if (activeTool == null) {
         ToolDirectoryView(
@@ -85,8 +105,8 @@ private fun ToolDirectoryView(
         ImageToolType.entries.filter { tool ->
             val matchesCategory = selectedCategory == ImageToolCategory.ALL || tool.category == selectedCategory
             val matchesSearch = searchQuery.isBlank() ||
-                    tool.title.contains(searchQuery, ignoreCase = true) ||
-                    tool.description.contains(searchQuery, ignoreCase = true)
+                tool.title.contains(searchQuery, ignoreCase = true) ||
+                tool.description.contains(searchQuery, ignoreCase = true)
             matchesCategory && matchesSearch
         }
     }
@@ -97,108 +117,78 @@ private fun ToolDirectoryView(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "Image Processing Studio",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { viewModel.onSearchQueryChanged(it) },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Filter 22 image tools...", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onSearchQueryChanged("") }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = DesignTokens.radiusMd,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                     )
-                    Text(
-                        text = "22 Professional offline & AI utilities",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-                }
+                )
 
-                FilledTonalButton(
+                OutlinedButton(
                     onClick = { singlePicker.launch("image/*") },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    shape = DesignTokens.radiusMd,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(50.dp)
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open Photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        // Search Bar
         item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { viewModel.onSearchQueryChanged(it) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search image tools (e.g. compress, AI bg, PDF, crop)") },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
+            StudioTabStrip(
+                items = ImageToolCategory.entries.mapIndexed { idx, cat -> StudioTabItem(idx, cat.title) },
+                selectedId = ImageToolCategory.entries.indexOf(selectedCategory),
+                onSelect = { idx -> viewModel.onCategorySelected(ImageToolCategory.entries[idx]) }
             )
         }
 
-        // Category Filter Chips
-        item {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(ImageToolCategory.entries) { category ->
-                    val isSelected = category == selectedCategory
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.onCategorySelected(category) },
-                        label = { Text(category.title, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                }
-            }
-        }
-
-        // Recent Downloaded Media Photos Quick Strip
         if (recentImages.isNotEmpty() && searchQuery.isBlank()) {
             item {
                 Column {
                     Text(
-                        text = "Recent Downloaded Images",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        text = "RECENT DOWNLOADED IMAGES",
+                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(recentImages) { item ->
                             val localUri = item.localUri?.let { Uri.parse(it) }
                             Box(
                                 modifier = Modifier
-                                    .size(width = 96.dp, height = 72.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(width = 88.dp, height = 64.dp)
+                                    .clip(DesignTokens.radiusSm)
+                                    .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable {
                                         localUri?.let {
                                             viewModel.onImageSelected(it)
-                                            Toast.makeText(context, "Selected: ${item.fileName}", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Loaded: ${item.fileName}", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                             ) {
@@ -208,20 +198,6 @@ private fun ToolDirectoryView(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .background(Color.Black.copy(alpha = 0.6f))
-                                        .padding(2.dp)
-                                ) {
-                                    Text(
-                                        text = item.fileName,
-                                        style = MaterialTheme.typography.labelSmall.copy(color = Color.White, fontSize = 9.sp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
                     }
@@ -229,98 +205,81 @@ private fun ToolDirectoryView(
             }
         }
 
-        // Tool Cards
         item {
             Text(
-                text = "${filteredTools.size} Tools Available",
-                style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                text = "${filteredTools.size} IMAGE UTILITIES",
+                style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
             )
         }
 
-        items(filteredTools) { tool ->
-            ToolDirectoryCard(tool = tool, onClick = { viewModel.selectTool(tool) })
+        val rows = filteredTools.chunked(2)
+        items(rows) { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pair.forEach { tool ->
+                    ImageToolGridCell(
+                        tool = tool,
+                        onClick = { viewModel.selectTool(tool) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun ToolDirectoryCard(
+private fun ImageToolGridCell(
     tool: ImageToolType,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    Surface(
+        modifier = modifier
+            .clip(DesignTokens.radiusMd)
+            .clickable(onClick = onClick),
+        shape = DesignTokens.radiusMd,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.padding(11.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = getToolIcon(tool.iconName),
                     contentDescription = tool.title,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(18.dp)
                 )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = tool.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    if (tool.badge != null) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.tertiary
-                        ) {
-                            Text(
-                                text = tool.badge,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.onTertiary,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+                if (tool.badge != null) {
+                    Surface(shape = DesignTokens.radiusXs, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(
+                            text = tool.badge,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, color = MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = tool.description,
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = tool.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = tool.description,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -333,7 +292,6 @@ private fun ToolWorkspaceView(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val scrollState = rememberScrollState()
 
     val selectedUri by viewModel.selectedImageUri.collectAsState()
@@ -342,7 +300,6 @@ private fun ToolWorkspaceView(
     val multiUris by viewModel.multiImageUris.collectAsState()
     val executionState by viewModel.executionState.collectAsState()
 
-    // File pickers
     val singleImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let { viewModel.onImageSelected(it) }
     }
@@ -359,32 +316,36 @@ private fun ToolWorkspaceView(
             .verticalScroll(scrollState)
             .padding(bottom = 24.dp)
     ) {
-        // Workspace Top Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
+                .padding(bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(DesignTokens.radiusSm)
+                    .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Column {
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                    text = tool.category.title.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.tertiary)
                 )
                 Text(
-                    text = tool.category.title,
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.primary)
+                    text = tool.title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Tool Mode Image Picker Zone
         if (tool == ImageToolType.BATCH_STUDIO || tool == ImageToolType.IMAGE_TO_PDF || tool == ImageToolType.DUPLICATE_DETECTOR) {
             MultiImageSelectionCard(
                 multiUris = multiUris,
@@ -392,54 +353,39 @@ private fun ToolWorkspaceView(
             )
         } else {
             SingleImageSelectionCard(
+                tool = tool,
                 selectedUri = selectedUri,
                 selectedBitmap = selectedBitmap,
                 onPickImage = { singleImagePicker.launch("image/*") }
             )
         }
 
-        // Secondary image picker for Background Replacement & Image Comparison
         if (tool == ImageToolType.BG_IMAGE_REPLACE || tool == ImageToolType.IMAGE_COMPARISON) {
             Spacer(modifier = Modifier.height(10.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
-            ) {
+            WorkstationPanel(contentPadding = 12.dp) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (tool == ImageToolType.IMAGE_COMPARISON) "Second Image (After)" else "Background Image",
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (secondaryUri != null) "Selected: ${secondaryUri!!.lastPathSegment}" else "Select second image",
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    FilledTonalButton(onClick = { secondaryImagePicker.launch("image/*") }) {
+                    SpecReadoutCell(
+                        label = if (tool == ImageToolType.IMAGE_COMPARISON) "Second Image (After)" else "Replacement Background",
+                        value = secondaryUri?.lastPathSegment ?: "Not selected",
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = { secondaryImagePicker.launch("image/*") }, shape = DesignTokens.radiusSm) {
                         Text(if (tool == ImageToolType.IMAGE_COMPARISON) "Pick 2nd" else "Pick BG")
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Tool Parameters Card
         ToolParametersSection(tool = tool, viewModel = viewModel)
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // Action Button (hidden for purely interactive Image Comparison)
         if (tool != ImageToolType.IMAGE_COMPARISON) {
             val canExecute = when (tool) {
                 ImageToolType.BATCH_STUDIO -> multiUris.isNotEmpty()
@@ -454,38 +400,36 @@ private fun ToolWorkspaceView(
                 enabled = canExecute && executionState !is ToolExecutionState.Processing,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .height(DesignTokens.controlHeight),
+                shape = DesignTokens.radiusSm
             ) {
                 if (executionState is ToolExecutionState.Processing) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(16.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text((executionState as ToolExecutionState.Processing).progressMessage)
                 } else {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = when (tool) {
-                            ImageToolType.EXIF_VIEWER -> "READ METADATA"
-                            ImageToolType.COLOR_PICKER -> "EXTRACT PALETTE"
-                            ImageToolType.DUPLICATE_DETECTOR -> "SCAN DUPLICATES"
-                            ImageToolType.BATCH_STUDIO -> "START BATCH PROCESSING"
-                            else -> "APPLY & PROCESS"
+                            ImageToolType.EXIF_VIEWER -> "Inspect Metadata"
+                            ImageToolType.COLOR_PICKER -> "Extract Color Palette"
+                            ImageToolType.DUPLICATE_DETECTOR -> "Scan Duplicates"
+                            ImageToolType.BATCH_STUDIO -> "Run Batch Pipeline"
+                            else -> "Apply & Export"
                         },
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Execution Results View
         ExecutionResultSection(
             state = executionState,
             viewModel = viewModel
@@ -495,91 +439,85 @@ private fun ToolWorkspaceView(
 
 @Composable
 private fun SingleImageSelectionCard(
+    tool: ImageToolType,
     selectedUri: Uri?,
     selectedBitmap: Bitmap?,
     onPickImage: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-    ) {
-        if (selectedUri != null) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = selectedUri,
-                        contentDescription = "Selected Image",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+    val showCheckerboard = tool == ImageToolType.AI_REMOVE_BG ||
+        tool == ImageToolType.COLOR_KEY_TRANSPARENT ||
+        tool == ImageToolType.BG_COLOR_CHANGE ||
+        tool == ImageToolType.BG_IMAGE_REPLACE
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = selectedUri.lastPathSegment ?: "Selected Image",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (selectedBitmap != null) {
-                            Text(
-                                text = "${selectedBitmap.width} × ${selectedBitmap.height} px",
-                                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            )
-                        }
-                    }
-
-                    OutlinedButton(onClick = onPickImage, shape = RoundedCornerShape(8.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Change", fontSize = 12.sp)
-                    }
-                }
-            }
-        } else {
+    if (selectedUri != null) {
+        WorkstationPanel(contentPadding = 12.dp) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onPickImage() }
-                    .padding(vertical = 36.dp, horizontal = 20.dp),
+                    .height(210.dp)
+                    .clip(DesignTokens.radiusSm)
+                    .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.AddPhotoAlternate,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Choose an image to get started",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Supports JPG, PNG, WEBP, BMP, SVG, TIFF & HEIC",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
+                if (showCheckerboard) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cell = 12.dp.toPx()
+                        for (r in 0..(size.height / cell).toInt() + 1) {
+                            for (c in 0..(size.width / cell).toInt() + 1) {
+                                drawRect(
+                                    color = if ((r + c) % 2 == 0) Color(0xFFE7E4DC) else Color(0xFFF6F4EE),
+                                    topLeft = Offset(c * cell, r * cell),
+                                    size = Size(cell, cell)
+                                )
+                            }
+                        }
+                    }
+                }
+                AsyncImage(
+                    model = selectedUri,
+                    contentDescription = "Selected Image",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SpecReadoutCell(label = "File", value = selectedUri.lastPathSegment ?: "Image", modifier = Modifier.weight(1f))
+                    if (selectedBitmap != null) {
+                        SpecReadoutCell(label = "Resolution", value = "${selectedBitmap.width}×${selectedBitmap.height}", accent = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                OutlinedButton(
+                    onClick = onPickImage,
+                    shape = DesignTokens.radiusSm,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Change", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
+    } else {
+        WorkstationEmptyState(
+            icon = Icons.Default.AddPhotoAlternate,
+            title = "No image loaded",
+            description = "Pick a JPG, PNG, WEBP, BMP, SVG, or HEIC image to launch ${tool.title}.",
+            actionLabel = "Select Photo from Gallery",
+            onAction = onPickImage
+        )
     }
 }
 
@@ -588,53 +526,46 @@ private fun MultiImageSelectionCard(
     multiUris: List<Uri>,
     onPickMultiple: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    WorkstationPanel(contentPadding = 12.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SpecReadoutCell(
+                label = "Image Queue",
+                value = if (multiUris.isEmpty()) "0 selected" else "${multiUris.size} images loaded",
+                accent = MaterialTheme.colorScheme.primary
+            )
+            Button(
+                onClick = onPickMultiple,
+                shape = DesignTokens.radiusSm,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.height(34.dp)
             ) {
-                Column {
-                    Text(
-                        text = "${multiUris.size} Images Selected",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = if (multiUris.isEmpty()) "Select multiple images to batch process" else "Ready to process batch",
-                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    )
-                }
-
-                FilledTonalButton(onClick = onPickMultiple, shape = RoundedCornerShape(10.dp)) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (multiUris.isEmpty()) "Select Images" else "Add More")
-                }
+                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(if (multiUris.isEmpty()) "Select Images" else "Add More", style = MaterialTheme.typography.labelSmall)
             }
+        }
 
-            if (multiUris.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(multiUris) { uri ->
-                        Box(
-                            modifier = Modifier
-                                .size(70.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            AsyncImage(
-                                model = uri,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+        if (multiUris.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(multiUris) { uri ->
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(DesignTokens.radiusSm)
+                            .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        AsyncImage(
+                            model = uri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
@@ -647,6 +578,7 @@ private fun ToolParametersSection(
     tool: ImageToolType,
     viewModel: ImageToolsViewModel
 ) {
+    val selectedBmp by viewModel.selectedImageBitmap.collectAsState()
     val targetFormat by viewModel.targetFormat.collectAsState()
     val compressFormat by viewModel.compressFormat.collectAsState()
     val qualityPercent by viewModel.qualityPercent.collectAsState()
@@ -692,492 +624,429 @@ private fun ToolParametersSection(
         )
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = "Tool Options & Settings",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            when (tool) {
-                ImageToolType.CONVERT_FORMAT -> {
-                    Text("Select Target Format:", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(
-                            listOf(
-                                SupportedImageFormat.JPG,
-                                SupportedImageFormat.PNG,
-                                SupportedImageFormat.WEBP,
-                                SupportedImageFormat.BMP,
-                                SupportedImageFormat.PDF
-                            )
-                        ) { fmt ->
-                            FilterChip(
-                                selected = targetFormat == fmt,
-                                onClick = { viewModel.targetFormat.value = fmt },
-                                label = { Text(fmt.displayName) }
-                            )
-                        }
-                    }
-                    if (targetFormat == SupportedImageFormat.JPG || targetFormat == SupportedImageFormat.WEBP) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text("Quality: $qualityPercent%", style = MaterialTheme.typography.labelMedium)
-                        Slider(
-                            value = qualityPercent.toFloat(),
-                            onValueChange = { viewModel.qualityPercent.value = it.toInt() },
-                            valueRange = 10f..100f
-                        )
+    WorkstationPanel(contentPadding = 12.dp) {
+        when (tool) {
+            ImageToolType.CONVERT_FORMAT -> {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    SpecReadoutCell(label = "Source", value = selectedBmp?.let { "${it.width}×${it.height}" } ?: "Not loaded")
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    SpecReadoutCell(label = "Output Container", value = targetFormat.displayName, accent = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf(SupportedImageFormat.JPG, SupportedImageFormat.PNG, SupportedImageFormat.WEBP, SupportedImageFormat.BMP, SupportedImageFormat.PDF)) { fmt ->
+                        FilterChip(selected = targetFormat == fmt, onClick = { viewModel.targetFormat.value = fmt }, label = { Text(fmt.displayName) }, shape = DesignTokens.radiusSm)
                     }
                 }
-
-                ImageToolType.COMPRESS -> {
-                    Text("Output Format:", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(SupportedImageFormat.JPG, SupportedImageFormat.WEBP).forEach { fmt ->
-                            FilterChip(
-                                selected = compressFormat == fmt,
-                                onClick = { viewModel.compressFormat.value = fmt },
-                                label = { Text(fmt.displayName) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Compression Quality: $qualityPercent%", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = qualityPercent.toFloat(),
-                        onValueChange = { viewModel.qualityPercent.value = it.toInt() },
-                        valueRange = 10f..100f
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = qualityPercent == 40, onClick = { viewModel.qualityPercent.value = 40 }, label = { Text("Small (40%)") })
-                        FilterChip(selected = qualityPercent == 70, onClick = { viewModel.qualityPercent.value = 70 }, label = { Text("Balanced (70%)") })
-                        FilterChip(selected = qualityPercent == 90, onClick = { viewModel.qualityPercent.value = 90 }, label = { Text("High (90%)") })
-                    }
-                }
-
-                ImageToolType.RESIZE -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0 to "Dimensions", 1 to "Percentage", 2 to "Target KB").forEach { (m, label) ->
-                            FilterChip(
-                                selected = resizeMode == m,
-                                onClick = { viewModel.resizeMode.value = m },
-                                label = { Text(label, fontSize = 12.sp) }
-                            )
-                        }
-                    }
+                if (targetFormat == SupportedImageFormat.JPG || targetFormat == SupportedImageFormat.WEBP) {
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    when (resizeMode) {
-                        1 -> {
-                            Text("Scale Percentage: $resizePct%", style = MaterialTheme.typography.labelMedium)
-                            Slider(
-                                value = resizePct.toFloat(),
-                                onValueChange = { viewModel.resizePercent.value = it.toInt() },
-                                valueRange = 10f..200f
-                            )
-                        }
-                        2 -> {
-                            Text("Max Target File Size: $targetKb KB", style = MaterialTheme.typography.labelMedium)
-                            Slider(
-                                value = targetKb.toFloat().coerceIn(20f, 2000f),
-                                onValueChange = { viewModel.targetSizeKb.value = it.toInt() },
-                                valueRange = 20f..2000f
-                            )
-                        }
-                        else -> {
-                            var widthText by remember(resizeW) { mutableStateOf(resizeW.toString()) }
-                            var heightText by remember(resizeH) { mutableStateOf(resizeH.toString()) }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedTextField(
-                                    value = widthText,
-                                    onValueChange = { input ->
-                                        widthText = input.filter { it.isDigit() }
-                                        val w = widthText.toIntOrNull()
-                                        if (w != null && w > 0) {
-                                            viewModel.resizeWidth.value = w
-                                            if (maintainAspect && viewModel.selectedImageBitmap.value != null) {
-                                                val bmp = viewModel.selectedImageBitmap.value!!
-                                                val ratio = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                                                val newH = (w / ratio).toInt().coerceAtLeast(1)
-                                                viewModel.resizeHeight.value = newH
-                                                heightText = newH.toString()
-                                            }
-                                        }
-                                    },
-                                    label = { Text("Width (px)") },
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                                OutlinedTextField(
-                                    value = heightText,
-                                    onValueChange = { input ->
-                                        heightText = input.filter { it.isDigit() }
-                                        val h = heightText.toIntOrNull()
-                                        if (h != null && h > 0) {
-                                            viewModel.resizeHeight.value = h
-                                            if (maintainAspect && viewModel.selectedImageBitmap.value != null) {
-                                                val bmp = viewModel.selectedImageBitmap.value!!
-                                                val ratio = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                                                val newW = (h * ratio).toInt().coerceAtLeast(1)
-                                                viewModel.resizeWidth.value = newW
-                                                widthText = newW.toString()
-                                            }
-                                        }
-                                    },
-                                    label = { Text("Height (px)") },
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = maintainAspect, onCheckedChange = { viewModel.maintainAspect.value = it })
-                                Text("Maintain Aspect Ratio", style = MaterialTheme.typography.bodyMedium)
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text("Presets:", style = MaterialTheme.typography.labelMedium)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(ResizePreset.entries.filter { it != ResizePreset.CUSTOM }) { preset ->
-                                    FilterChip(
-                                        selected = resizeW == preset.width && resizeH == preset.height,
-                                        onClick = {
-                                            viewModel.resizeWidth.value = preset.width
-                                            viewModel.resizeHeight.value = preset.height
-                                        },
-                                        label = { Text(preset.label, fontSize = 11.sp) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ImageToolType.CROP -> {
-                    Text("Crop Aspect Ratio (Centered):", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(ImageCropPreset.entries) { cp ->
-                            FilterChip(
-                                selected = cropPreset == cp,
-                                onClick = { viewModel.cropPreset.value = cp },
-                                label = { Text(cp.label, fontSize = 12.sp) }
-                            )
-                        }
-                    }
-                }
-
-                ImageToolType.AI_REMOVE_BG -> {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.AutoFixHigh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Runs completely on-device using Google ML Kit neural segmentation. Strips the background cleanly to a transparent PNG.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-
-                ImageToolType.COLOR_KEY_TRANSPARENT -> {
-                    Text("Target Background Color to Remove:", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(colorSwatches) { (colorVal, label) ->
-                            FilterChip(
-                                selected = chromaColor == colorVal,
-                                onClick = { viewModel.chromaColor.value = colorVal },
-                                label = { Text(label, fontSize = 12.sp) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Color Tolerance: ${(chromaTolerance * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = chromaTolerance,
-                        onValueChange = { viewModel.chromaTolerance.value = it },
-                        valueRange = 0.05f..0.45f
-                    )
-                }
-
-                ImageToolType.BG_COLOR_CHANGE -> {
-                    Text("Solid Background Color:", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(colorSwatches) { (colorVal, label) ->
-                            FilterChip(
-                                selected = newBgColor == colorVal,
-                                onClick = { viewModel.newBgColor.value = colorVal },
-                                label = { Text(label, fontSize = 12.sp) }
-                            )
-                        }
-                    }
-                }
-
-                ImageToolType.ROTATE_FLIP -> {
-                    Text("Rotation Angle: ${rotateAngle.toInt()}°", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0f to "None", 90f to "90°", 180f to "180°", 270f to "270°").forEach { (deg, lbl) ->
-                            FilterChip(
-                                selected = rotateAngle == deg,
-                                onClick = { viewModel.rotateAngle.value = deg },
-                                label = { Text(lbl) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = flipH, onCheckedChange = { viewModel.flipHorizontal.value = it })
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Flip Horizontally", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = flipV, onCheckedChange = { viewModel.flipVertical.value = it })
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Flip Vertically", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-
-                ImageToolType.BLUR_SHARPEN -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = blurSharpenMode == 0, onClick = { viewModel.blurSharpenMode.value = 0 }, label = { Text("Gaussian Blur") })
-                        FilterChip(selected = blurSharpenMode == 1, onClick = { viewModel.blurSharpenMode.value = 1 }, label = { Text("Edge Sharpen") })
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (blurSharpenMode == 0) {
-                        Text("Gaussian Blur Radius: $blurRadius px", style = MaterialTheme.typography.labelMedium)
-                        Slider(
-                            value = blurRadius.toFloat(),
-                            onValueChange = { viewModel.blurRadius.value = it.toInt() },
-                            valueRange = 1f..40f
-                        )
-                    } else {
-                        Text("Sharpen Intensity: ${String.format("%.1f", sharpenIntensity)}x", style = MaterialTheme.typography.labelMedium)
-                        Slider(
-                            value = sharpenIntensity,
-                            onValueChange = { viewModel.sharpenIntensity.value = it },
-                            valueRange = 0.2f..2.5f
-                        )
-                    }
-                }
-
-                ImageToolType.WATERMARK_TEXT -> {
-                    OutlinedTextField(
-                        value = watermarkText,
-                        onValueChange = { viewModel.watermarkText.value = it },
-                        label = { Text("Watermark Text") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Position:", style = MaterialTheme.typography.labelMedium)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(WatermarkPosition.entries) { pos ->
-                            FilterChip(
-                                selected = watermarkPos == pos,
-                                onClick = { viewModel.watermarkPosition.value = pos },
-                                label = { Text(pos.name.replace("_", " "), fontSize = 11.sp) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Opacity: ${(watermarkAlpha * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = watermarkAlpha,
-                        onValueChange = { viewModel.watermarkAlpha.value = it },
-                        valueRange = 0.2f..1.0f
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = watermarkPill, onCheckedChange = { viewModel.watermarkPill.value = it })
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Background Pill Badge", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-
-                ImageToolType.BORDER_CORNERS -> {
-                    Text("Border Width: $borderWidth px", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = borderWidth.toFloat(),
-                        onValueChange = { viewModel.borderWidth.value = it.toInt() },
-                        valueRange = 0f..60f
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Corner Radius: ${cornerRadius.toInt()} px", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = cornerRadius,
-                        onValueChange = { viewModel.cornerRadius.value = it },
-                        valueRange = 0f..120f
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Border Color:", style = MaterialTheme.typography.labelMedium)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(colorSwatches) { (colorVal, label) ->
-                            FilterChip(
-                                selected = borderColor == colorVal,
-                                onClick = { viewModel.borderColor.value = colorVal },
-                                label = { Text(label, fontSize = 12.sp) }
-                            )
-                        }
-                    }
-                }
-
-                ImageToolType.ADJUST_COLORS -> {
-                    Text("Brightness: ${brightness.toInt()}", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = brightness,
-                        onValueChange = { viewModel.brightnessValue.value = it },
-                        valueRange = -80f..80f
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Contrast: ${contrast.toInt()}", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = contrast,
-                        onValueChange = { viewModel.contrastValue.value = it },
-                        valueRange = -80f..80f
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = applyGrayscale, onCheckedChange = { viewModel.applyGrayscale.value = it })
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Convert to Grayscale (B&W)", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-
-                ImageToolType.UPSCALER -> {
-                    Text("Upscale Factor:", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = upscaleFactor == 2, onClick = { viewModel.upscaleFactor.value = 2 }, label = { Text("2x Super-Resolution") })
-                        FilterChip(selected = upscaleFactor == 4, onClick = { viewModel.upscaleFactor.value = 4 }, label = { Text("4x Super-Resolution") })
-                    }
-                }
-
-                ImageToolType.BASE64 -> {
-                    OutlinedTextField(
-                        value = base64Input,
-                        onValueChange = { viewModel.base64Input.value = it },
-                        label = { Text("Paste Base64 String to Decode (or leave blank to Encode)") },
-                        placeholder = { Text("data:image/png;base64,iVBORw0KGgo...") },
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 4
-                    )
-                }
-
-                ImageToolType.IMAGE_COMPARISON -> {
-                    val primaryUri by viewModel.selectedImageUri.collectAsState()
-                    val secUri by viewModel.secondaryImageUri.collectAsState()
-                    var splitRatio by remember { mutableFloatStateOf(0.5f) }
-                    if (primaryUri != null && secUri != null) {
-                        Text("Drag slider to compare Before / After (${(splitRatio * 100).toInt()}%)", style = MaterialTheme.typography.labelMedium)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Box(modifier = Modifier.weight(splitRatio.coerceIn(0.05f, 0.95f)).fillMaxHeight()) {
-                                AsyncImage(
-                                    model = primaryUri,
-                                    contentDescription = "Before",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-                            Box(modifier = Modifier.weight((1f - splitRatio).coerceIn(0.05f, 0.95f)).fillMaxHeight()) {
-                                AsyncImage(
-                                    model = secUri,
-                                    contentDescription = "After",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        }
-                        Slider(
-                            value = splitRatio,
-                            onValueChange = { splitRatio = it },
-                            valueRange = 0.05f..0.95f
-                        )
-                    } else {
-                        Text("Pick both a first image and a second image above to compare side-by-side.")
-                    }
-                }
-
-                ImageToolType.BATCH_STUDIO -> {
-                    Text("Select Batch Operation:", style = MaterialTheme.typography.labelMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(BatchOperationType.entries) { op ->
-                            FilterChip(
-                                selected = batchOp == op,
-                                onClick = { viewModel.batchOperation.value = op },
-                                label = { Text(op.title, fontSize = 12.sp) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    when (batchOp) {
-                        BatchOperationType.CONVERT -> {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf(SupportedImageFormat.JPG, SupportedImageFormat.PNG, SupportedImageFormat.WEBP, SupportedImageFormat.BMP)) { fmt ->
-                                    FilterChip(
-                                        selected = targetFormat == fmt,
-                                        onClick = { viewModel.targetFormat.value = fmt },
-                                        label = { Text(fmt.displayName, fontSize = 12.sp) }
-                                    )
-                                }
-                            }
-                        }
-                        BatchOperationType.COMPRESS -> {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(SupportedImageFormat.JPG, SupportedImageFormat.WEBP).forEach { fmt ->
-                                    FilterChip(
-                                        selected = compressFormat == fmt,
-                                        onClick = { viewModel.compressFormat.value = fmt },
-                                        label = { Text(fmt.displayName, fontSize = 12.sp) }
-                                    )
-                                }
-                            }
-                            Text("Quality: $qualityPercent%", style = MaterialTheme.typography.labelMedium)
-                            Slider(
-                                value = qualityPercent.toFloat(),
-                                onValueChange = { viewModel.qualityPercent.value = it.toInt() },
-                                valueRange = 10f..100f
-                            )
-                        }
-                        BatchOperationType.RESIZE -> {
-                            Text("Scale: $resizePct%", style = MaterialTheme.typography.labelMedium)
-                            Slider(
-                                value = resizePct.toFloat(),
-                                onValueChange = { viewModel.resizePercent.value = it.toInt() },
-                                valueRange = 10f..200f
-                            )
-                        }
-                        else -> {}
-                    }
-                }
-
-                else -> {
-                    Text("Ready to process selected image with high quality settings.")
+                    SpecReadoutCell(label = "Encoder Quality", value = "$qualityPercent%", accent = MaterialTheme.colorScheme.primary)
+                    Slider(value = qualityPercent.toFloat(), onValueChange = { viewModel.qualityPercent.value = it.toInt() }, valueRange = 10f..100f)
                 }
             }
+
+            ImageToolType.COMPRESS -> {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SpecReadoutCell(label = "Codec", value = compressFormat.displayName)
+                    SpecReadoutCell(label = "Quality", value = "$qualityPercent%", accent = MaterialTheme.colorScheme.primary)
+                    SpecReadoutCell(label = "Tier", value = when {
+                        qualityPercent <= 45 -> "Compact"
+                        qualityPercent <= 75 -> "Balanced"
+                        else -> "Archive"
+                    }, accent = MaterialTheme.colorScheme.secondary)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(SupportedImageFormat.JPG, SupportedImageFormat.WEBP).forEach { fmt ->
+                        FilterChip(selected = compressFormat == fmt, onClick = { viewModel.compressFormat.value = fmt }, label = { Text(fmt.displayName) }, shape = DesignTokens.radiusSm)
+                    }
+                }
+                Slider(value = qualityPercent.toFloat(), onValueChange = { viewModel.qualityPercent.value = it.toInt() }, valueRange = 10f..100f)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = qualityPercent == 40, onClick = { viewModel.qualityPercent.value = 40 }, label = { Text("Small 40%") }, shape = DesignTokens.radiusSm)
+                    FilterChip(selected = qualityPercent == 70, onClick = { viewModel.qualityPercent.value = 70 }, label = { Text("Balanced 70%") }, shape = DesignTokens.radiusSm)
+                    FilterChip(selected = qualityPercent == 90, onClick = { viewModel.qualityPercent.value = 90 }, label = { Text("High 90%") }, shape = DesignTokens.radiusSm)
+                }
+            }
+
+            ImageToolType.RESIZE -> {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SpecReadoutCell(label = "Source", value = selectedBmp?.let { "${it.width}×${it.height}" } ?: "—")
+                    SpecReadoutCell(
+                        label = "Target Spec",
+                        value = when (resizeMode) {
+                            1 -> "${resizePct}% Scale"
+                            2 -> "≤ $targetKb KB"
+                            else -> "${resizeW}×${resizeH} px"
+                        },
+                        accent = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Dimensions", 1 to "Percentage", 2 to "Target KB").forEach { (m, label) ->
+                        FilterChip(selected = resizeMode == m, onClick = { viewModel.resizeMode.value = m }, label = { Text(label, fontSize = 12.sp) }, shape = DesignTokens.radiusSm)
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                when (resizeMode) {
+                    1 -> {
+                        SpecReadoutCell(label = "Scale", value = "$resizePct%")
+                        Slider(value = resizePct.toFloat(), onValueChange = { viewModel.resizePercent.value = it.toInt() }, valueRange = 10f..200f)
+                    }
+                    2 -> {
+                        SpecReadoutCell(label = "Target Ceiling", value = "$targetKb KB")
+                        Slider(value = targetKb.toFloat().coerceIn(20f, 2000f), onValueChange = { viewModel.targetSizeKb.value = it.toInt() }, valueRange = 20f..2000f)
+                    }
+                    else -> {
+                        var widthText by remember(resizeW) { mutableStateOf(resizeW.toString()) }
+                        var heightText by remember(resizeH) { mutableStateOf(resizeH.toString()) }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = widthText,
+                                onValueChange = { input ->
+                                    widthText = input.filter { it.isDigit() }
+                                    val w = widthText.toIntOrNull()
+                                    if (w != null && w > 0) {
+                                        viewModel.resizeWidth.value = w
+                                        if (maintainAspect && selectedBmp != null) {
+                                            val ratio = selectedBmp!!.width.toFloat() / selectedBmp!!.height.coerceAtLeast(1).toFloat()
+                                            val newH = (w / ratio).toInt().coerceAtLeast(1)
+                                            viewModel.resizeHeight.value = newH
+                                            heightText = newH.toString()
+                                        }
+                                    }
+                                },
+                                label = { Text("Width (px)") },
+                                shape = DesignTokens.radiusSm,
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                            OutlinedTextField(
+                                value = heightText,
+                                onValueChange = { input ->
+                                    heightText = input.filter { it.isDigit() }
+                                    val h = heightText.toIntOrNull()
+                                    if (h != null && h > 0) {
+                                        viewModel.resizeHeight.value = h
+                                        if (maintainAspect && selectedBmp != null) {
+                                            val ratio = selectedBmp!!.width.toFloat() / selectedBmp!!.height.coerceAtLeast(1).toFloat()
+                                            val newW = (h * ratio).toInt().coerceAtLeast(1)
+                                            viewModel.resizeWidth.value = newW
+                                            widthText = newW.toString()
+                                        }
+                                    }
+                                },
+                                label = { Text("Height (px)") },
+                                shape = DesignTokens.radiusSm,
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = maintainAspect, onCheckedChange = { viewModel.maintainAspect.value = it })
+                            Text("Lock Aspect Ratio", style = MaterialTheme.typography.bodySmall)
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(ResizePreset.entries.filter { it != ResizePreset.CUSTOM }) { preset ->
+                                FilterChip(
+                                    selected = resizeW == preset.width && resizeH == preset.height,
+                                    onClick = {
+                                        viewModel.resizeWidth.value = preset.width
+                                        viewModel.resizeHeight.value = preset.height
+                                    },
+                                    label = { Text(preset.label, fontSize = 11.sp) },
+                                    shape = DesignTokens.radiusSm
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            ImageToolType.CROP -> {
+                Text("CROP FRAME PROPORTION", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(88.dp)
+                        .clip(DesignTokens.radiusSm)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val ratio = if (cropPreset.aspectX > 0 && cropPreset.aspectY > 0) {
+                        cropPreset.aspectX.toFloat() / cropPreset.aspectY.toFloat()
+                    } else 1.2f
+                    Box(
+                        modifier = Modifier
+                            .height(68.dp)
+                            .aspectRatio(ratio)
+                            .border(2.dp, MaterialTheme.colorScheme.primary, DesignTokens.radiusXs)
+                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(cropPreset.label, style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.primary))
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(ImageCropPreset.entries) { cp ->
+                        FilterChip(selected = cropPreset == cp, onClick = { viewModel.cropPreset.value = cp }, label = { Text(cp.label, fontSize = 12.sp) }, shape = DesignTokens.radiusSm)
+                    }
+                }
+            }
+
+            ImageToolType.AI_REMOVE_BG -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoFixHigh, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "On-device ML Kit segmentation extracts subjects cleanly onto a transparent PNG canvas without uploading images.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    )
+                }
+            }
+
+            ImageToolType.COLOR_KEY_TRANSPARENT -> {
+                SpecReadoutCell(label = "Key Color Tolerance", value = "${(chromaTolerance * 100).toInt()}%", accent = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(colorSwatches) { (colorVal, label) ->
+                        SwatchChip(colorInt = colorVal, label = label, selected = chromaColor == colorVal) {
+                            viewModel.chromaColor.value = colorVal
+                        }
+                    }
+                }
+                Slider(value = chromaTolerance, onValueChange = { viewModel.chromaTolerance.value = it }, valueRange = 0.05f..0.45f)
+            }
+
+            ImageToolType.BG_COLOR_CHANGE -> {
+                Text("SOLID BACKGROUND FILL", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(colorSwatches) { (colorVal, label) ->
+                        SwatchChip(colorInt = colorVal, label = label, selected = newBgColor == colorVal) {
+                            viewModel.newBgColor.value = colorVal
+                        }
+                    }
+                }
+            }
+
+            ImageToolType.ROTATE_FLIP -> {
+                SpecReadoutCell(label = "Orientation", value = "${rotateAngle.toInt()}° • H:${if (flipH) "ON" else "OFF"} • V:${if (flipV) "ON" else "OFF"}", accent = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0f to "0°", 90f to "90°", 180f to "180°", 270f to "270°").forEach { (deg, lbl) ->
+                        FilterChip(selected = rotateAngle == deg, onClick = { viewModel.rotateAngle.value = deg }, label = { Text(lbl) }, shape = DesignTokens.radiusSm)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Flip Horizontally", style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = flipH, onCheckedChange = { viewModel.flipHorizontal.value = it })
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Flip Vertically", style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = flipV, onCheckedChange = { viewModel.flipVertical.value = it })
+                }
+            }
+
+            ImageToolType.BLUR_SHARPEN -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = blurSharpenMode == 0, onClick = { viewModel.blurSharpenMode.value = 0 }, label = { Text("Gaussian Blur") }, shape = DesignTokens.radiusSm)
+                    FilterChip(selected = blurSharpenMode == 1, onClick = { viewModel.blurSharpenMode.value = 1 }, label = { Text("Edge Sharpen") }, shape = DesignTokens.radiusSm)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                if (blurSharpenMode == 0) {
+                    SpecReadoutCell(label = "Blur Radius", value = "$blurRadius px", accent = MaterialTheme.colorScheme.primary)
+                    Slider(value = blurRadius.toFloat(), onValueChange = { viewModel.blurRadius.value = it.toInt() }, valueRange = 1f..40f)
+                } else {
+                    SpecReadoutCell(label = "Sharpen Intensity", value = "${"%.1f".format(sharpenIntensity)}x", accent = MaterialTheme.colorScheme.primary)
+                    Slider(value = sharpenIntensity, onValueChange = { viewModel.sharpenIntensity.value = it }, valueRange = 0.2f..2.5f)
+                }
+            }
+
+            ImageToolType.WATERMARK_TEXT -> {
+                OutlinedTextField(
+                    value = watermarkText,
+                    onValueChange = { viewModel.watermarkText.value = it },
+                    label = { Text("Watermark Label") },
+                    shape = DesignTokens.radiusSm,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(WatermarkPosition.entries) { pos ->
+                        FilterChip(selected = watermarkPos == pos, onClick = { viewModel.watermarkPosition.value = pos }, label = { Text(pos.name.replace("_", " "), fontSize = 11.sp) }, shape = DesignTokens.radiusSm)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                SpecReadoutCell(label = "Opacity", value = "${(watermarkAlpha * 100).toInt()}%")
+                Slider(value = watermarkAlpha, onValueChange = { viewModel.watermarkAlpha.value = it }, valueRange = 0.2f..1.0f)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Background Pill Badge", style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = watermarkPill, onCheckedChange = { viewModel.watermarkPill.value = it })
+                }
+            }
+
+            ImageToolType.BORDER_CORNERS -> {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SpecReadoutCell(label = "Border Width", value = "$borderWidth px", accent = MaterialTheme.colorScheme.primary)
+                    SpecReadoutCell(label = "Corner Radius", value = "${cornerRadius.toInt()} px")
+                }
+                Slider(value = borderWidth.toFloat(), onValueChange = { viewModel.borderWidth.value = it.toInt() }, valueRange = 0f..60f)
+                Slider(value = cornerRadius, onValueChange = { viewModel.cornerRadius.value = it }, valueRange = 0f..120f)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(colorSwatches) { (colorVal, label) ->
+                        SwatchChip(colorInt = colorVal, label = label, selected = borderColor == colorVal) {
+                            viewModel.borderColor.value = colorVal
+                        }
+                    }
+                }
+            }
+
+            ImageToolType.ADJUST_COLORS -> {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SpecReadoutCell(label = "Brightness", value = "${brightness.toInt()}", accent = MaterialTheme.colorScheme.primary)
+                    SpecReadoutCell(label = "Contrast", value = "${contrast.toInt()}", accent = MaterialTheme.colorScheme.secondary)
+                }
+                Slider(value = brightness, onValueChange = { viewModel.brightnessValue.value = it }, valueRange = -80f..80f)
+                Slider(value = contrast, onValueChange = { viewModel.contrastValue.value = it }, valueRange = -80f..80f)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Convert to Monochrome (B&W)", style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = applyGrayscale, onCheckedChange = { viewModel.applyGrayscale.value = it })
+                }
+            }
+
+            ImageToolType.UPSCALER -> {
+                SpecReadoutCell(
+                    label = "Output Scale",
+                    value = selectedBmp?.let { "${it.width * upscaleFactor}×${it.height * upscaleFactor} px (${upscaleFactor}x)" } ?: "${upscaleFactor}x Super-Resolution",
+                    accent = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = upscaleFactor == 2, onClick = { viewModel.upscaleFactor.value = 2 }, label = { Text("2x") }, shape = DesignTokens.radiusSm)
+                    FilterChip(selected = upscaleFactor == 4, onClick = { viewModel.upscaleFactor.value = 4 }, label = { Text("4x") }, shape = DesignTokens.radiusSm)
+                }
+            }
+
+            ImageToolType.BASE64 -> {
+                OutlinedTextField(
+                    value = base64Input,
+                    onValueChange = { viewModel.base64Input.value = it },
+                    label = { Text("Paste Base64 String to Decode (or leave blank to Encode)") },
+                    placeholder = { Text("data:image/png;base64,iVBORw0KGgo...") },
+                    textStyle = MonoCodeStyle,
+                    shape = DesignTokens.radiusSm,
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 4
+                )
+            }
+
+            ImageToolType.IMAGE_COMPARISON -> {
+                val primaryUri by viewModel.selectedImageUri.collectAsState()
+                val secUri by viewModel.secondaryImageUri.collectAsState()
+                var splitRatio by remember { mutableFloatStateOf(0.5f) }
+                if (primaryUri != null && secUri != null) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        SpecReadoutCell(label = "Before", value = "${(splitRatio * 100).toInt()}%")
+                        SpecReadoutCell(label = "After", value = "${((1f - splitRatio) * 100).toInt()}%", accent = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(DesignTokens.radiusSm)
+                            .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Box(modifier = Modifier.weight(splitRatio.coerceIn(0.05f, 0.95f)).fillMaxHeight()) {
+                            AsyncImage(model = primaryUri, contentDescription = "Before", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                        Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                        Box(modifier = Modifier.weight((1f - splitRatio).coerceIn(0.05f, 0.95f)).fillMaxHeight()) {
+                            AsyncImage(model = secUri, contentDescription = "After", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    Slider(value = splitRatio, onValueChange = { splitRatio = it }, valueRange = 0.05f..0.95f)
+                } else {
+                    Text("Pick both a source image and a second image above to compare before/after.", style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                }
+            }
+
+            ImageToolType.BATCH_STUDIO -> {
+                Text("BATCH OPERATION", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(BatchOperationType.entries) { op ->
+                        FilterChip(selected = batchOp == op, onClick = { viewModel.batchOperation.value = op }, label = { Text(op.title, fontSize = 12.sp) }, shape = DesignTokens.radiusSm)
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                when (batchOp) {
+                    BatchOperationType.CONVERT -> LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf(SupportedImageFormat.JPG, SupportedImageFormat.PNG, SupportedImageFormat.WEBP, SupportedImageFormat.BMP)) { fmt ->
+                            FilterChip(selected = targetFormat == fmt, onClick = { viewModel.targetFormat.value = fmt }, label = { Text(fmt.displayName) }, shape = DesignTokens.radiusSm)
+                        }
+                    }
+                    BatchOperationType.COMPRESS -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(SupportedImageFormat.JPG, SupportedImageFormat.WEBP).forEach { fmt ->
+                                FilterChip(selected = compressFormat == fmt, onClick = { viewModel.compressFormat.value = fmt }, label = { Text(fmt.displayName) }, shape = DesignTokens.radiusSm)
+                            }
+                        }
+                        SpecReadoutCell(label = "Quality", value = "$qualityPercent%")
+                        Slider(value = qualityPercent.toFloat(), onValueChange = { viewModel.qualityPercent.value = it.toInt() }, valueRange = 10f..100f)
+                    }
+                    BatchOperationType.RESIZE -> {
+                        SpecReadoutCell(label = "Scale", value = "$resizePct%")
+                        Slider(value = resizePct.toFloat(), onValueChange = { viewModel.resizePercent.value = it.toInt() }, valueRange = 10f..200f)
+                    }
+                    else -> {}
+                }
+            }
+
+            else -> {
+                Text("Select media above and run ${tool.title}.", style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwatchChip(
+    colorInt: Int,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = DesignTokens.radiusSm,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
+        border = BorderStroke(
+            DesignTokens.hairline,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .clip(DesignTokens.radiusSm)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(Color(colorInt))
+                    .border(DesignTokens.hairline, MaterialTheme.colorScheme.outline, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1195,346 +1064,233 @@ private fun ExecutionResultSection(
     val generatedBase64 by viewModel.generatedBase64.collectAsState()
     val batchState by viewModel.batchState.collectAsState()
 
-    // 1. Success Card
     if (state is ToolExecutionState.Success) {
         val resolvedMime = context.contentResolver.getType(state.outputUri)
             ?: MediaStoreUtils.getMimeTypeForFileName(MediaStoreUtils.getFileNameFromUri(context, state.outputUri))
         val isPdfOutput = resolvedMime == "application/pdf" || state.outputUri.toString().endsWith(".pdf", ignoreCase = true)
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Processing Complete!", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(state.details, style = MaterialTheme.typography.bodySmall)
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Result Preview if available
-                if (isPdfOutput) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = MediaStoreUtils.getFileNameFromUri(context, state.outputUri),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AsyncImage(
-                            model = state.outputUri,
-                            contentDescription = "Processed Image",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    FilledTonalButton(
-                        onClick = {
-                            MediaStoreUtils.openMediaFile(context, state.outputUri.toString(), resolvedMime)
-                        },
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open")
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Button(
-                        onClick = {
-                            MediaStoreUtils.shareMediaFile(context, state.outputUri.toString(), resolvedMime, "MediaFlow Output")
-                        },
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share")
-                    }
-                }
+        WorkstationPanel(borderColor = MaterialTheme.colorScheme.primary, contentPadding = 12.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Export Complete", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary))
             }
-        }
-    }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(state.details, style = MaterialTheme.typography.bodySmall)
+            Spacer(modifier = Modifier.height(10.dp))
 
-    // 2. Error Card
-    if (state is ToolExecutionState.Error) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f))
-        ) {
-            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(state.message, color = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        }
-    }
-
-    // 3. EXIF Info Table
-    if (metadata != null) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("Image Metadata & EXIF", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                MetaRow("File Name", metadata!!.fileName)
-                MetaRow("File Size", metadata!!.fileSizeFormatted)
-                MetaRow("Dimensions", "${metadata!!.width} × ${metadata!!.height} px")
-                MetaRow("Format / MIME", "${metadata!!.format} (${metadata!!.mimeType})")
-                metadata!!.cameraMake?.let { MetaRow("Camera Make", it) }
-                metadata!!.cameraModel?.let { MetaRow("Camera Model", it) }
-                metadata!!.iso?.let { MetaRow("ISO Speed", it) }
-                metadata!!.exposureTime?.let { MetaRow("Exposure Time", it) }
-                metadata!!.fNumber?.let { MetaRow("Aperture", "f/$it") }
-                metadata!!.dateTime?.let { MetaRow("Date Taken", it) }
-                if (metadata!!.latitude != null && metadata!!.longitude != null) {
-                    MetaRow("GPS Location", "${metadata!!.latitude}, ${metadata!!.longitude}")
-                }
-            }
-        }
-    }
-
-    // 4. Dominant Colors Palette
-    if (dominantColors.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("Dominant Color Palette", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(10.dp))
-
-                dominantColors.forEach { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(item.colorInt))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(item.hexCode, fontWeight = FontWeight.Bold)
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${String.format("%.1f", item.percentage)}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            IconButton(onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Hex Color", item.hexCode))
-                                Toast.makeText(context, "Copied ${item.hexCode}", Toast.LENGTH_SHORT).show()
-                            }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 5. Base64 Generated Output
-    if (!generatedBase64.isNullOrBlank()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            if (isPdfOutput) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(DesignTokens.radiusSm)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Base64 Data URI", fontWeight = FontWeight.Bold)
-                    IconButton(onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Base64", generatedBase64!!))
-                        Toast.makeText(context, "Base64 URI copied to clipboard!", Toast.LENGTH_SHORT).show()
-                    }) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
-                    }
+                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = MediaStoreUtils.getFileNameFromUri(context, state.outputUri),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text(
-                    text = generatedBase64!!.take(300) + "...",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(DesignTokens.radiusSm)
+                        .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = state.outputUri,
+                        contentDescription = "Processed Image",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { MediaStoreUtils.openMediaFile(context, state.outputUri.toString(), resolvedMime) },
+                    shape = DesignTokens.radiusSm,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Open")
+                }
+
+                Button(
+                    onClick = { MediaStoreUtils.shareMediaFile(context, state.outputUri.toString(), resolvedMime, "Pocket Studio Output") },
+                    shape = DesignTokens.radiusSm,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Share")
+                }
             }
         }
     }
 
-    // 6. Duplicate Detection Results
+    if (state is ToolExecutionState.Error) {
+        WorkstationErrorBanner(title = "Image Processing Error", message = state.message)
+    }
+
+    if (metadata != null) {
+        Spacer(modifier = Modifier.height(10.dp))
+        WorkstationPanel(contentPadding = 12.dp) {
+            Text("EXIF & TECHNICAL INSPECTOR", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary))
+            Spacer(modifier = Modifier.height(8.dp))
+            MetaRow("File Name", metadata!!.fileName)
+            MetaRow("File Size", metadata!!.fileSizeFormatted)
+            MetaRow("Dimensions", "${metadata!!.width} × ${metadata!!.height} px")
+            MetaRow("Format / MIME", "${metadata!!.format} (${metadata!!.mimeType})")
+            metadata!!.cameraMake?.let { MetaRow("Camera Make", it) }
+            metadata!!.cameraModel?.let { MetaRow("Camera Model", it) }
+            metadata!!.iso?.let { MetaRow("ISO Speed", it) }
+            metadata!!.exposureTime?.let { MetaRow("Exposure", it) }
+            metadata!!.fNumber?.let { MetaRow("Aperture", "f/$it") }
+            metadata!!.dateTime?.let { MetaRow("Captured", it) }
+            if (metadata!!.latitude != null && metadata!!.longitude != null) {
+                MetaRow("GPS", "${metadata!!.latitude}, ${metadata!!.longitude}")
+            }
+        }
+    }
+
+    if (dominantColors.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(10.dp))
+        WorkstationPanel(contentPadding = 12.dp) {
+            Text("DOMINANT PALETTE", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary))
+            Spacer(modifier = Modifier.height(8.dp))
+            dominantColors.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(DesignTokens.radiusXs)
+                                .background(Color(item.colorInt))
+                                .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusXs)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(item.hexCode, style = MonoCodeStyle.copy(fontWeight = FontWeight.Bold))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${String.format("%.1f", item.percentage)}%", style = TabularTelemetryStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                        IconButton(onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Hex Color", item.hexCode))
+                            Toast.makeText(context, "Copied ${item.hexCode}", Toast.LENGTH_SHORT).show()
+                        }, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (!generatedBase64.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(10.dp))
+        WorkstationPanel(contentPadding = 12.dp) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("BASE64 DATA URI", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary))
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Base64", generatedBase64!!))
+                    Toast.makeText(context, "Copied Base64 URI", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy") }
+            }
+            Text(generatedBase64!!.take(260) + "...", style = MonoCodeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
     if (hasScannedDuplicates && duplicates.isEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text("No duplicate or near-identical images found.", style = MaterialTheme.typography.bodyMedium)
+        Spacer(modifier = Modifier.height(10.dp))
+        WorkstationPanel(contentPadding = 12.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("No duplicate images found.", style = MaterialTheme.typography.bodyMedium)
             }
         }
     } else if (duplicates.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("Detected Duplicate Pairs (${duplicates.size})", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                duplicates.forEach { match ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                AsyncImage(model = match.uriA, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                AsyncImage(model = match.uriB, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
+        Spacer(modifier = Modifier.height(10.dp))
+        WorkstationPanel(contentPadding = 12.dp) {
+            Text("DUPLICATE PAIRS (${duplicates.size})", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary))
+            Spacer(modifier = Modifier.height(8.dp))
+            duplicates.forEach { match ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(44.dp).clip(DesignTokens.radiusXs).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            AsyncImage(model = match.uriA, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
-
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = "${match.similarityPercentage}% Match",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(modifier = Modifier.size(44.dp).clip(DesignTokens.radiusXs).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            AsyncImage(model = match.uriB, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
+                    }
+                    Surface(shape = DesignTokens.radiusXs, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text("${match.similarityPercentage}%", style = TabularTelemetryStyle.copy(fontSize = 11.sp, color = MaterialTheme.colorScheme.primary), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
             }
         }
     }
 
-    // 7. Batch Progress View
     if (batchState.isRunning || batchState.tasks.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        Spacer(modifier = Modifier.height(10.dp))
+        WorkstationPanel(contentPadding = 12.dp) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Batch (${batchState.completedCount + batchState.failedCount}/${batchState.totalCount})", style = TabularTelemetryStyle)
+                if (batchState.isRunning) {
+                    TextButton(onClick = { viewModel.cancelBatchProcessing() }) {
+                        Text("Cancel", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            if (batchState.totalCount > 0) {
+                val progress = (batchState.completedCount + batchState.failedCount).toFloat() / batchState.totalCount.toFloat()
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(4.dp))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(batchState.currentItemName, style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+            Spacer(modifier = Modifier.height(6.dp))
+            batchState.tasks.take(6).forEach { task ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(task.sourceName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(
-                        text = "Batch Progress (${batchState.completedCount + batchState.failedCount} / ${batchState.totalCount})",
-                        fontWeight = FontWeight.Bold
+                        text = task.status.name,
+                        style = TabularTelemetryStyle.copy(
+                            fontSize = 11.sp,
+                            color = when (task.status) {
+                                BatchTaskStatus.COMPLETED -> MaterialTheme.colorScheme.primary
+                                BatchTaskStatus.FAILED -> MaterialTheme.colorScheme.error
+                                BatchTaskStatus.PROCESSING -> MaterialTheme.colorScheme.secondary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
                     )
-                    if (batchState.isRunning) {
-                        TextButton(onClick = { viewModel.cancelBatchProcessing() }) {
-                            Text("Cancel", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                if (batchState.totalCount > 0) {
-                    val progress = (batchState.completedCount + batchState.failedCount).toFloat() / batchState.totalCount.toFloat()
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(batchState.currentItemName, style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                batchState.tasks.take(6).forEach { task ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = task.sourceName,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = task.status.name,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = when (task.status) {
-                                    BatchTaskStatus.COMPLETED -> Color(0xFF10B981)
-                                    BatchTaskStatus.FAILED -> MaterialTheme.colorScheme.error
-                                    BatchTaskStatus.PROCESSING -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.outline
-                                }
-                            )
-                        )
-                    }
                 }
             }
         }
@@ -1546,12 +1302,13 @@ private fun MetaRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
-        Text(value, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold))
+        Text(value, style = TabularTelemetryStyle.copy(fontSize = 12.sp))
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 }
 
 private fun getToolIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector {

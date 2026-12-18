@@ -263,7 +263,7 @@ class NewsMockupViewModel(application: Application) : AndroidViewModel(applicati
             _exportState.value = if (result.isSuccess) {
                 NewsExportState.Success(
                     outputUri = result.getOrThrow(),
-                    details = "Exported ${w}×${h} ${format.name} to Pictures/MediaDownloader"
+                    details = "Exported ${w}×${h} ${format.name} to Pictures/PocketStudio"
                 )
             } else {
                 NewsExportState.Error(result.exceptionOrNull()?.message ?: "Export failed")

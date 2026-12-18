@@ -1,10 +1,12 @@
 package com.mediaflow.downloader.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -25,10 +26,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,6 +48,8 @@ import coil.compose.AsyncImage
 import com.mediaflow.downloader.data.model.DownloadItem
 import com.mediaflow.downloader.data.model.DownloadStatus
 import com.mediaflow.downloader.downloader.DownloadProgress
+import com.mediaflow.downloader.theme.DesignTokens
+import com.mediaflow.downloader.theme.TabularTelemetryStyle
 import com.mediaflow.downloader.util.FormatUtils
 
 @Composable
@@ -72,29 +72,23 @@ fun DownloadItemCard(
     val totalBytes = if (isActivelyDownloading) liveProgress.totalBytes else item.totalBytes
     val speed = if (isActivelyDownloading) liveProgress.speedBytesPerSec else item.speedBytesPerSec
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = DesignTokens.radiusMd,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
-                // Media Thumbnail
                 Box(
                     modifier = Modifier
-                        .size(width = 90.dp, height = 70.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .size(width = 84.dp, height = 62.dp)
+                        .clip(DesignTokens.radiusSm)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(DesignTokens.hairline, MaterialTheme.colorScheme.outlineVariant, DesignTokens.radiusSm)
                 ) {
                     if (!item.thumbnailUrl.isNullOrBlank()) {
                         AsyncImage(
@@ -111,24 +105,22 @@ fun DownloadItemCard(
                             Icon(
                                 imageVector = Icons.Default.Videocam,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(28.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
 
-                    // Platform badge overlaid
                     PlatformBadge(
                         platform = item.platform,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(4.dp)
+                            .padding(3.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
-                // Title and Metadata
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.title.ifBlank { item.fileName },
@@ -145,30 +137,31 @@ fun DownloadItemCard(
                         item.fileType.name
                     }
 
+                    val sizeLabel = if (item.totalBytes > 0L) " • ${FormatUtils.formatFileSize(item.totalBytes)}" else ""
                     Text(
-                        text = "${item.quality} • $ext",
-                        style = MaterialTheme.typography.bodySmall.copy(
+                        text = "${item.quality} • $ext$sizeLabel",
+                        style = TabularTelemetryStyle.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal
                         )
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // Status Pill
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         when (if (isActivelyDownloading) DownloadStatus.DOWNLOADING else item.status) {
                             DownloadStatus.COMPLETED -> {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = Color(0xFF10B981),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Completed",
-                                    color = Color(0xFF10B981),
+                                    color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -176,16 +169,16 @@ fun DownloadItemCard(
                                 Text(
                                     text = "Downloading ${(currentProgress * 100).toInt()}%",
                                     color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                    style = TabularTelemetryStyle.copy(fontSize = 11.sp)
                                 )
                                 if (speed > 0) {
                                     val eta = liveProgress?.etaString
                                     val speedText = FormatUtils.formatSpeed(speed)
-                                    val etaText = if (!eta.isNullOrBlank()) " • ETA: $eta" else ""
+                                    val etaText = if (!eta.isNullOrBlank()) " • ETA $eta" else ""
                                     Text(
                                         text = " • $speedText$etaText",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = TabularTelemetryStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal)
                                     )
                                 }
                             }
@@ -193,21 +186,21 @@ fun DownloadItemCard(
                                 Icon(
                                     imageVector = Icons.Default.PauseCircleOutline,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Paused ${(currentProgress * 100).toInt()}%",
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    style = TabularTelemetryStyle.copy(fontSize = 11.sp)
                                 )
                             }
                             DownloadStatus.QUEUED -> {
                                 Text(
-                                    text = "Queued...",
+                                    text = "Queued",
                                     color = MaterialTheme.colorScheme.tertiary,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                             DownloadStatus.FAILED -> {
@@ -227,7 +220,7 @@ fun DownloadItemCard(
                             DownloadStatus.CANCELLED -> {
                                 Text(
                                     text = "Cancelled",
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -236,17 +229,16 @@ fun DownloadItemCard(
                 }
             }
 
-            // Real progress bar during active downloading
             if (isActivelyDownloading || item.status == DownloadStatus.DOWNLOADING) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = { currentProgress },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                        .height(4.dp)
+                        .clip(DesignTokens.radiusXs),
                     color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    trackColor = MaterialTheme.colorScheme.outlineVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
@@ -255,16 +247,16 @@ fun DownloadItemCard(
                 ) {
                     Text(
                         text = "${FormatUtils.formatFileSize(downloadedBytes)} / ${FormatUtils.formatFileSize(totalBytes)}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.sp,
+                        style = TabularTelemetryStyle.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Normal,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                     Text(
                         text = "${(currentProgress * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                        style = TabularTelemetryStyle.copy(
+                            fontSize = 10.5.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
                     )
@@ -273,45 +265,41 @@ fun DownloadItemCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (item.status == DownloadStatus.COMPLETED && !item.localUri.isNullOrBlank()) {
-                    FilledTonalButton(
+                    Button(
                         onClick = onOpenClick,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(34.dp)
+                        shape = DesignTokens.radiusSm,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(text = "Open", style = MaterialTheme.typography.labelMedium)
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    IconButton(onClick = onShareClick, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = onShareClick, modifier = Modifier.size(32.dp)) {
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = "Share",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
 
                     if (onOpenFolderClick != null) {
-                        IconButton(onClick = onOpenFolderClick, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = onOpenFolderClick, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Default.FolderOpen,
                                 contentDescription = "Open Folder",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -321,14 +309,11 @@ fun DownloadItemCard(
                     if (onPauseClick != null) {
                         OutlinedButton(
                             onClick = onPauseClick,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(34.dp)
+                            shape = DesignTokens.radiusSm,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Pause,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(text = "Pause", style = MaterialTheme.typography.labelMedium)
                         }
@@ -337,14 +322,11 @@ fun DownloadItemCard(
 
                     OutlinedButton(
                         onClick = onCancelClick,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(34.dp)
+                        shape = DesignTokens.radiusSm,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(text = "Cancel", style = MaterialTheme.typography.labelMedium)
                     }
@@ -353,16 +335,13 @@ fun DownloadItemCard(
 
                 if (item.status == DownloadStatus.PAUSED) {
                     if (onResumeClick != null) {
-                        FilledTonalButton(
+                        Button(
                             onClick = onResumeClick,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(34.dp)
+                            shape = DesignTokens.radiusSm,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(text = "Resume", style = MaterialTheme.typography.labelMedium)
                         }
@@ -371,14 +350,11 @@ fun DownloadItemCard(
 
                     OutlinedButton(
                         onClick = onCancelClick,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(34.dp)
+                        shape = DesignTokens.radiusSm,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(text = "Cancel", style = MaterialTheme.typography.labelMedium)
                     }
@@ -388,14 +364,11 @@ fun DownloadItemCard(
                 if (item.status == DownloadStatus.QUEUED && !isActivelyDownloading) {
                     OutlinedButton(
                         onClick = onCancelClick,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(34.dp)
+                        shape = DesignTokens.radiusSm,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(text = "Cancel", style = MaterialTheme.typography.labelMedium)
                     }
@@ -403,28 +376,25 @@ fun DownloadItemCard(
                 }
 
                 if ((item.status == DownloadStatus.FAILED || item.status == DownloadStatus.CANCELLED) && onRetryClick != null) {
-                    FilledTonalButton(
+                    Button(
                         onClick = onRetryClick,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(34.dp)
+                        shape = DesignTokens.radiusSm,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(text = "Retry", style = MaterialTheme.typography.labelMedium)
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                 }
 
-                IconButton(onClick = onDeleteClick, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete",
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                        modifier = Modifier.size(17.dp)
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">MediaFlow Downloader</string>
+    <string name="app_name">Pocket Studio</string>
+    <string name="app_tagline">Download. Create. Transform.</string>
 </resources>
