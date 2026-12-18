@@ -41,7 +41,7 @@ You can choose a custom folder in **Settings → Storage & File Locations**. See
 
 ### Why does Instagram fail?
 
-Instagram requires a login for most anonymous requests. Public posts sometimes resolve, but stories, private accounts, age-gated posts, and many reels return a login wall. The app tries public HTML, embedded JSON, and oEmbed; it does not ask for your Instagram credentials or cookies. This is an upstream restriction.
+Public posts, reels, photos, and multi-item carousels use Instagram’s Polaris Web GraphQL extractor (`v1.1.0+`). However, private accounts, 24-hour Stories, age-gated posts, and IP-level rate limits (`HTTP 429`) are restricted upstream by Instagram and require an authenticated session, which MediaFlow does not collect.
 
 ### Why does YouTube fail with 403 or “no formats”?
 

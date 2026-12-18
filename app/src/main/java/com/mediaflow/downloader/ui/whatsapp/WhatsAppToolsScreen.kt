@@ -522,21 +522,21 @@ private fun HeaderAndGroupEditorSection(
             }
         }
 
-        OutlinedTextField(
-            value = state.header.title,
-            onValueChange = { v -> viewModel.updateHeader { it.copy(title = v) } },
-            label = {
-                Text(
-                    when (state.mode) {
-                        WhatsAppMode.GROUP_CHAT -> "Group Name"
-                        WhatsAppMode.CHANNEL -> "Channel Name"
-                        else -> "Contact Name"
-                    }
-                )
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+            OutlinedTextField(
+                value = state.header.title,
+                onValueChange = { v -> viewModel.updateHeader { it.copy(title = v) } },
+                label = {
+                    Text(
+                        when (state.mode) {
+                            WhatsAppMode.GROUP_CHAT -> "Group Name"
+                            WhatsAppMode.CHANNEL -> "Channel Name"
+                            else -> "Contact Name"
+                        }
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
 
         if (state.mode == WhatsAppMode.CHANNEL) {
             OutlinedTextField(
@@ -599,6 +599,17 @@ private fun HeaderAndGroupEditorSection(
                 Switch(
                     checked = state.header.showVoiceCall,
                     onCheckedChange = { c -> viewModel.updateHeader { it.copy(showVoiceCall = c) } }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Classic Green Header", fontSize = 13.sp)
+                Switch(
+                    checked = state.header.useClassicTealHeader,
+                    onCheckedChange = { c -> viewModel.updateHeader { it.copy(useClassicTealHeader = c) } }
                 )
             }
         }

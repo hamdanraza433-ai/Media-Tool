@@ -125,10 +125,13 @@ object InstagramUrlHandler {
     fun buildApiV1Url(mediaId: String): String = "https://www.instagram.com/api/v1/media/$mediaId/info/"
 
     fun shortcodeToMediaId(shortcode: String): String {
-        var mediaId = 0L
+        val base = java.math.BigInteger.valueOf(64L)
+        var mediaId = java.math.BigInteger.ZERO
         for (char in shortcode) {
             val index = ALPHABET.indexOf(char)
-            if (index >= 0) mediaId = (mediaId * 64) + index
+            if (index >= 0) {
+                mediaId = mediaId.multiply(base).add(java.math.BigInteger.valueOf(index.toLong()))
+            }
         }
         return mediaId.toString()
     }

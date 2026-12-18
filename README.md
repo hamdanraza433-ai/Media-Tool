@@ -110,7 +110,7 @@ The full capability matrix, supported formats, and limitations are in [docs/FEAT
 | Platform | Status | What normally works |
 |---|---|---|
 | YouTube | Supported, upstream-dependent | MP4 video and M4A/WAV audio through InnerTube, Piped, and Invidious fallbacks |
-| Instagram | Limited | Public posts, reels, photos, and carousels when anonymous access is allowed |
+| Instagram | Supported (Public) | Public posts, reels, photos, carousels, and `/share/` links via Polaris Web GraphQL (`Private/Stories` still require login) |
 | TikTok | Supported | Public videos, photo carousels, and audio |
 | X / Twitter | Supported | Public post video, images, and GIFs |
 | Facebook | Limited | Public videos and reels |
@@ -206,6 +206,7 @@ Signing credentials are read from a local `keystore.properties` file, which is e
 ## Roadmap
 
 - [x] v1.0.0 — signed release, 8 source types, 72 tools, 4 mockup studios
+- [x] v1.1.0 — Instagram Polaris GraphQL extractor, editorial Material 3 theme, real-app mockup vector textures, automated release workflow
 - [ ] Foreground-service downloads and completion/failure notifications
 - [ ] Wire the remaining Settings switches (defaults, concurrency, Wi-Fi-only, retry, confirmations)
 - [ ] Capture and publish the real screenshot set

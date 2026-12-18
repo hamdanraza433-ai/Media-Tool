@@ -265,4 +265,71 @@ class InstagramPipelineTest {
             tempWav.delete()
         }
     }
+
+    @Test
+    fun testPolarisGraphQlParsingIgnoresTimelineLeakAndExtractsDuration() {
+        val gqlPayload = """
+            {
+              "data": {
+                "xig_polaris_media": {
+                  "__typename": "XIGPolarisVideoMedia",
+                  "pk": "3968359196587835303",
+                  "code": "DcScan9xb-n",
+                  "if_not_gated_logged_out": {
+                    "user": {
+                      "username": "creator_main",
+                      "polaris_ordered_timeline_connection": {
+                        "edges": [
+                          {
+                            "node": {
+                              "__typename": "XIGPolarisVideoMedia",
+                              "video_versions": [{"type": 101, "url": "https://cdn.example.com/unrelated_post.mp4"}]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "product_type": "clips",
+                    "original_width": 1080,
+                    "original_height": 1920,
+                    "caption": {"text": "Main reel caption #test"},
+                    "video_dash_manifest": "<MPD mediaPresentationDuration=\"PT10.566667S\"></MPD>",
+                    "video_versions": [
+                      {"type": 101, "url": "https://cdn.example.com/main_reel_1080.mp4"},
+                      {"type": 102, "url": "https://cdn.example.com/main_reel_low.mp4"}
+                    ],
+                    "image_versions2": {
+                      "candidates": [
+                        {"width": 1080, "height": 1920, "url": "https://cdn.example.com/main_cover.jpg"}
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val parsed = InstagramStreamResolver.parsePolarisGraphQlResponse(
+            gqlPayload,
+            "https://www.instagram.com/reel/DcScan9xb-n/",
+            "DcScan9xb-n"
+        )
+        assertEquals("creator_main", parsed.author)
+        assertEquals(InstagramContentType.REEL, parsed.contentType)
+        assertEquals(10L, parsed.durationSeconds)
+        assertEquals(2, parsed.videoStreams.size)
+        assertFalse(parsed.videoStreams.any { it.url.contains("unrelated_post") })
+        assertEquals("https://cdn.example.com/main_reel_1080.mp4", parsed.videoStreams[0].url)
+        assertEquals(1080, parsed.videoStreams[0].width)
+        assertEquals(1920, parsed.videoStreams[0].height)
+    }
+
+    @Test
+    fun testPlatformDetectorExtractsUrlFromShareProse() {
+        val detector = com.mediaflow.downloader.domain.detector.DefaultPlatformDetector()
+        val detection = detector.detect("Watch this awesome reel on Instagram! https://www.instagram.com/reel/DcScan9xb-n/?utm_source=ig_web_copy_link&igsh=xyz123")
+        assertTrue(detection.isValid)
+        assertEquals(com.mediaflow.downloader.data.model.Platform.INSTAGRAM, detection.platform)
+        assertEquals("DcScan9xb-n", detection.mediaId)
+    }
 }

@@ -9,6 +9,263 @@ object InstagramStreamResolver {
 
     private const val TAG = "InstagramStreamResolver"
 
+    /**
+     * Parses Instagram's PolarisLoggedOutDesktopWWWPostRootContentQuery (/api/graphql) JSON payload.
+     * Strictly navigates data.xig_polaris_media (never leaking unrelated user.polaris_ordered_timeline_connection items).
+     */
+    fun parsePolarisGraphQlResponse(
+        jsonStr: String,
+        originalUrl: String,
+        shortcode: String?
+    ): InstagramMediaInfo {
+        Log.i("Instagram", "[Instagram] Parsing Polaris GraphQL JSON (length: ${jsonStr.length})")
+        val root = JSONObject(jsonStr)
+
+        val errors = root.optJSONArray("errors")
+        if (errors != null && errors.length() > 0) {
+            val firstErr = errors.optJSONObject(0)
+            val errMsg = firstErr?.optString("message", "GraphQL request failed") ?: "GraphQL request failed"
+            if (root.optJSONObject("data")?.optJSONObject("xig_polaris_media") == null) {
+                throw InstagramException.ExtractionFailed(errMsg)
+            }
+        }
+
+        val dataObj = root.optJSONObject("data") ?: throw InstagramException.MediaStreamNotFound()
+        val polarisMedia = dataObj.optJSONObject("xig_polaris_media")
+            ?: dataObj.optJSONObject("xdt_shortcode_media")
+            ?: throw InstagramException.ContentUnavailable()
+
+        val node = polarisMedia.optJSONObject("if_not_gated_logged_out") ?: run {
+            if (!polarisMedia.isNull("gating_ruling") && polarisMedia.optJSONObject("gating_ruling") != null) {
+                throw InstagramException.PrivateContent()
+            }
+            polarisMedia
+        }
+
+        val userObj = node.optJSONObject("user") ?: node.optJSONObject("owner")
+        val author = userObj?.optString("username", "")?.takeIf { it.isNotBlank() }
+            ?: userObj?.optString("full_name", "")?.takeIf { it.isNotBlank() }
+            ?: "Instagram Creator"
+
+        val captionObj = node.optJSONObject("caption")
+        val captionText = captionObj?.optString("text", "")?.takeIf { it.isNotBlank() }
+            ?: node.optJSONObject("edge_media_to_caption")?.optJSONArray("edges")
+                ?.optJSONObject(0)?.optJSONObject("node")?.optString("text", "")
+            ?: node.optString("accessibility_caption", "")
+
+        val title = captionText.replace("\n", " ").trim().take(120).ifBlank { "Instagram Media" }
+        val resolvedShortcode = node.optString("code", "").ifBlank {
+            node.optString("shortcode", "").ifBlank { shortcode }
+        }
+
+        val origW = node.optInt("original_width", 0)
+        val origH = node.optInt("original_height", 0)
+
+        var durationSeconds = node.optDouble("video_duration", 0.0).toLong()
+        val dashManifest = node.optString("video_dash_manifest", "")
+        if (durationSeconds <= 0L && dashManifest.isNotBlank()) {
+            val durMatch = Regex("""mediaPresentationDuration=["']PT(?:(\d+)H)?(?:(\d+)M)?([\d.]+)S["']""").find(dashManifest)
+            if (durMatch != null) {
+                val hrs = durMatch.groupValues[1].toLongOrNull() ?: 0L
+                val mins = durMatch.groupValues[2].toLongOrNull() ?: 0L
+                val secs = durMatch.groupValues[3].toDoubleOrNull()?.toLong() ?: 0L
+                durationSeconds = hrs * 3600L + mins * 60L + secs
+            }
+        }
+
+        val videoStreams = mutableListOf<InstagramVideoStream>()
+        val imageStreams = mutableListOf<InstagramImageStream>()
+        val carouselItems = mutableListOf<InstagramCarouselItem>()
+        val seenVideoUrls = mutableSetOf<String>()
+        val seenImageUrls = mutableSetOf<String>()
+        var primaryThumbnail: String? = null
+
+        // 1. Carousel items (carousel_media or edge_sidecar_to_children)
+        val carouselArr = node.optJSONArray("carousel_media")
+            ?: node.optJSONObject("edge_sidecar_to_children")?.optJSONArray("edges")
+
+        if (carouselArr != null && carouselArr.length() > 0) {
+            for (i in 0 until carouselArr.length()) {
+                val rawSub = carouselArr.optJSONObject(i) ?: continue
+                val sub = rawSub.optJSONObject("node") ?: rawSub
+                val mediaType = sub.optInt("media_type", 1)
+                val isVid = mediaType == 2 || sub.optBoolean("is_video", false) ||
+                    (sub.optJSONArray("video_versions")?.length() ?: 0) > 0 ||
+                    sub.optString("__typename", "").contains("Video", ignoreCase = true)
+
+                val thumbCands = sub.optJSONObject("image_versions2")?.optJSONArray("candidates")
+                val rawThumb = thumbCands?.optJSONObject(0)?.optString("url", "")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: sub.optString("display_uri", "").takeIf { it.isNotBlank() }
+                    ?: sub.optString("display_url", "").takeIf { it.isNotBlank() }
+                val cleanThumb = rawThumb?.let { cleanMediaUrl(it) }?.takeIf { it.startsWith("http") }
+
+                if (isVid) {
+                    val subVids = sub.optJSONArray("video_versions")
+                    val vObj = subVids?.optJSONObject(0)
+                    val rawVUrl = vObj?.optString("url", "")?.takeIf { it.isNotBlank() }
+                        ?: sub.optString("video_url", "")
+                    val cleanVUrl = cleanMediaUrl(rawVUrl)
+                    val subW = vObj?.optInt("width", 0)?.takeIf { it > 0 } ?: sub.optInt("original_width", 0)
+                    val subH = vObj?.optInt("height", 0)?.takeIf { it > 0 } ?: sub.optInt("original_height", 0)
+                    if (cleanVUrl.startsWith("http")) {
+                        if (primaryThumbnail == null) primaryThumbnail = cleanThumb
+                        carouselItems.add(
+                            InstagramCarouselItem(
+                                index = carouselItems.size + 1,
+                                isVideo = true,
+                                url = cleanVUrl,
+                                thumbnailUrl = cleanThumb,
+                                width = subW,
+                                height = subH,
+                                qualityLabel = "Item ${carouselItems.size + 1}: ${if (subH > 0) "${subH}p " else ""}Video (MP4)"
+                            )
+                        )
+                    }
+                } else if (cleanThumb != null) {
+                    if (primaryThumbnail == null) primaryThumbnail = cleanThumb
+                    val cw = thumbCands?.optJSONObject(0)?.optInt("width", 0)?.takeIf { it > 0 }
+                        ?: sub.optInt("original_width", 0)
+                    val ch = thumbCands?.optJSONObject(0)?.optInt("height", 0)?.takeIf { it > 0 }
+                        ?: sub.optInt("original_height", 0)
+                    carouselItems.add(
+                        InstagramCarouselItem(
+                            index = carouselItems.size + 1,
+                            isVideo = false,
+                            url = cleanThumb,
+                            thumbnailUrl = cleanThumb,
+                            width = cw,
+                            height = ch,
+                            qualityLabel = "Item ${carouselItems.size + 1}: ${if (cw > 0 && ch > 0) "${cw}x$ch " else ""}Photo (JPG)"
+                        )
+                    )
+                }
+            }
+        }
+
+        // 2. Single / primary Video streams
+        val vidArr = node.optJSONArray("video_versions")
+        if (vidArr != null && vidArr.length() > 0) {
+            for (i in 0 until vidArr.length()) {
+                val vObj = vidArr.optJSONObject(i) ?: continue
+                val cleanUrl = cleanMediaUrl(vObj.optString("url", ""))
+                if (cleanUrl.startsWith("http") && seenVideoUrls.add(cleanUrl)) {
+                    val vw = vObj.optInt("width", 0).takeIf { it > 0 } ?: if (i == 0 && origW > 0) origW else 0
+                    val vh = vObj.optInt("height", 0).takeIf { it > 0 } ?: if (i == 0 && origH > 0) origH else 0
+                    val label = if (vw > 0 || vh > 0) {
+                        buildQualityLabel(vh, vw, i)
+                    } else if (i == 0) {
+                        "Highest Available Quality (MP4)"
+                    } else {
+                        "Alternative Stream #${i + 1} (MP4)"
+                    }
+                    videoStreams.add(
+                        InstagramVideoStream(
+                            url = cleanUrl,
+                            width = vw,
+                            height = vh,
+                            qualityLabel = label,
+                            videoCodec = "H.264",
+                            audioCodec = "AAC",
+                            container = "mp4"
+                        )
+                    )
+                }
+            }
+        } else {
+            val directVidUrl = cleanMediaUrl(node.optString("video_url", ""))
+            if (directVidUrl.startsWith("http") && seenVideoUrls.add(directVidUrl)) {
+                videoStreams.add(
+                    InstagramVideoStream(
+                        url = directVidUrl,
+                        width = origW,
+                        height = origH,
+                        qualityLabel = buildQualityLabel(origH, origW, 0),
+                        videoCodec = "H.264",
+                        audioCodec = "AAC",
+                        container = "mp4"
+                    )
+                )
+            }
+        }
+
+        // 3. Cover / Image streams
+        val imgCands = node.optJSONObject("image_versions2")?.optJSONArray("candidates")
+        if (imgCands != null && imgCands.length() > 0) {
+            for (i in 0 until imgCands.length()) {
+                val cObj = imgCands.optJSONObject(i) ?: continue
+                val cleanUrl = cleanMediaUrl(cObj.optString("url", ""))
+                if (cleanUrl.startsWith("http") && seenImageUrls.add(cleanUrl)) {
+                    if (primaryThumbnail == null) primaryThumbnail = cleanUrl
+                    val cw = cObj.optInt("width", 0).takeIf { it > 0 } ?: if (i == 0) origW else 0
+                    val ch = cObj.optInt("height", 0).takeIf { it > 0 } ?: if (i == 0) origH else 0
+                    imageStreams.add(
+                        InstagramImageStream(
+                            url = cleanUrl,
+                            width = cw,
+                            height = ch,
+                            qualityLabel = if (cw > 0 && ch > 0) "${cw}x${ch} Photo (JPG)" else "High-Res Photo (JPG)",
+                            container = "jpg"
+                        )
+                    )
+                }
+            }
+        }
+        if (imageStreams.isEmpty()) {
+            val disp = cleanMediaUrl(node.optString("display_uri", "").ifBlank { node.optString("display_url", "") })
+            if (disp.startsWith("http") && seenImageUrls.add(disp)) {
+                if (primaryThumbnail == null) primaryThumbnail = disp
+                imageStreams.add(
+                    InstagramImageStream(
+                        url = disp,
+                        width = origW,
+                        height = origH,
+                        qualityLabel = if (origW > 0 && origH > 0) "${origW}x${origH} Photo (JPG)" else "High-Res Photo (JPG)",
+                        container = "jpg"
+                    )
+                )
+            }
+        }
+
+        if (primaryThumbnail == null && carouselItems.isNotEmpty()) {
+            primaryThumbnail = carouselItems.first().thumbnailUrl ?: carouselItems.first().url
+        }
+
+        if (videoStreams.isEmpty() && imageStreams.isEmpty() && carouselItems.isEmpty()) {
+            throw InstagramException.MediaStreamNotFound()
+        }
+
+        val initialContentType = InstagramUrlHandler.detectContentType(originalUrl)
+        val productType = node.optString("product_type", "")
+        val effectiveContentType = when {
+            carouselItems.size > 1 -> InstagramContentType.CAROUSEL
+            videoStreams.isNotEmpty() && (initialContentType == InstagramContentType.REEL || productType == "clips") -> InstagramContentType.REEL
+            videoStreams.isNotEmpty() -> InstagramContentType.POST
+            imageStreams.isNotEmpty() -> InstagramContentType.PHOTO
+            else -> initialContentType
+        }
+
+        val primaryVideo = videoStreams.firstOrNull()
+        return InstagramMediaInfo(
+            originalUrl = originalUrl,
+            normalizedUrl = InstagramUrlHandler.normalizeUrl(originalUrl),
+            shortcode = resolvedShortcode,
+            contentType = effectiveContentType,
+            title = title,
+            author = author,
+            thumbnailUrl = primaryThumbnail ?: imageStreams.firstOrNull()?.url,
+            durationSeconds = durationSeconds,
+            width = primaryVideo?.width?.takeIf { it > 0 } ?: origW,
+            height = primaryVideo?.height?.takeIf { it > 0 } ?: origH,
+            videoStreams = videoStreams,
+            imageStreams = imageStreams,
+            carouselItems = carouselItems,
+            audioStream = primaryVideo?.let {
+                InstagramAudioStream(url = it.url, codec = "AAC", bitrateKbps = 128, durationSeconds = durationSeconds)
+            }
+        )
+    }
+
     fun parseDesktopHtml(html: String, originalUrl: String, shortcode: String?): InstagramMediaInfo {
         Log.i("Instagram", "[Instagram] Metadata detected in HTML (length: ${html.length})")
 

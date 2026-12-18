@@ -4,9 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.text.Layout
@@ -106,14 +108,13 @@ object SocialMockupRenderer {
             canvas.drawText("POST MEDIA PREVIEW", w / 2f, mediaRect.centerY(), TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = sub; textSize = 32f * scale; textAlign = Paint.Align.CENTER })
         }
 
-        var y = mediaRect.bottom + 28f * scale
-        val actPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = fg; textSize = 36f * scale }
-        canvas.drawText(if (state.isLiked) "❤️" else "🤍", 30f * scale, y + 14f * scale, actPaint)
-        canvas.drawText("💬", 104f * scale, y + 14f * scale, actPaint)
-        canvas.drawText("✈️", 178f * scale, y + 14f * scale, actPaint)
-        canvas.drawText(if (state.isBookmarked) "🔖" else "📑", w - 66f * scale, y + 14f * scale, actPaint)
+        var y = mediaRect.bottom + 36f * scale
+        drawVectorHeart(canvas, 50f * scale, y, 18f * scale, state.isLiked, if (state.isLiked) 0xFFFF3040.toInt() else fg)
+        drawVectorComment(canvas, 122f * scale, y, 17f * scale, fg)
+        drawVectorPaperPlane(canvas, 194f * scale, y, 17f * scale, fg)
+        drawVectorBookmark(canvas, w - 52f * scale, y, 17f * scale, state.isBookmarked, fg)
 
-        y += 58f * scale
+        y += 52f * scale
         canvas.drawText("${state.likesCount} likes  •  ${state.commentsCount} comments", 30f * scale, y, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = fg; textSize = 27f * scale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         })
@@ -153,7 +154,7 @@ object SocialMockupRenderer {
         canvas.drawText("Send message...", barRect.left + 28f * scale, barRect.centerY() + 9f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(215, 255, 255, 255); textSize = 26f * scale
         })
-        canvas.drawText("❤️", w - 76f * scale, barRect.centerY() + 12f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 36f * scale })
+        drawVectorHeart(canvas, w - 70f * scale, barRect.centerY(), 17f * scale, false, Color.WHITE)
     }
 
     private fun drawIgDm(
@@ -217,24 +218,27 @@ object SocialMockupRenderer {
             color = Color.WHITE; textSize = 30f * scale; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         })
 
-        // Right engagement column
+        // Right engagement column (TikTok crisp white/rose vector glyphs)
         val rx = w - 74f * scale
         var ry = h * 0.44f
         drawAvatar(canvas, rx, ry, 42f * scale, load(state.avatarUri, false), state.username)
-        ry += 98f * scale
+        canvas.drawCircle(rx, ry + 42f * scale, 13f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFE2C55.toInt() })
+        ry += 108f * scale
 
-        listOf(
-            (if (state.isLiked) "❤️" else "🤍") to state.likesCount,
-            "💬" to state.commentsCount,
-            "🔖" to state.savesCount,
-            "↪️" to state.sharesCount
-        ).forEach { (icon, count) ->
-            canvas.drawText(icon, rx, ry, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 44f * scale; textAlign = Paint.Align.CENTER })
-            canvas.drawText(count, rx, ry + 36f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE; textSize = 22f * scale; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            })
-            ry += 108f * scale
-        }
+        drawVectorHeart(canvas, rx, ry - 14f * scale, 22f * scale, state.isLiked, if (state.isLiked) 0xFFFE2C55.toInt() else Color.WHITE, fillAll = true)
+        canvas.drawText(state.likesCount, rx, ry + 34f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 22f * scale; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) })
+        ry += 108f * scale
+
+        drawVectorComment(canvas, rx, ry - 14f * scale, 20f * scale, Color.WHITE)
+        canvas.drawText(state.commentsCount, rx, ry + 34f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 22f * scale; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) })
+        ry += 108f * scale
+
+        drawVectorBookmark(canvas, rx, ry - 14f * scale, 20f * scale, state.isBookmarked, Color.WHITE)
+        canvas.drawText(state.savesCount, rx, ry + 34f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 22f * scale; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) })
+        ry += 108f * scale
+
+        drawVectorPaperPlane(canvas, rx, ry - 14f * scale, 20f * scale, Color.WHITE)
+        canvas.drawText(state.sharesCount, rx, ry + 34f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 22f * scale; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) })
 
         // Bottom-left handle, caption, audio marquee
         var by = h - 250f * scale
@@ -243,12 +247,30 @@ object SocialMockupRenderer {
         })
         by += 22f * scale
         by += drawTextBlock(canvas, state.caption, 32f * scale, by, (w * 0.72f).toInt(), 27f * scale, Color.WHITE) + 22f * scale
-        canvas.drawText("🎵  ${state.audioTrackLabel}", 32f * scale, by + 16f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Music note vector + audio track label
+        canvas.drawCircle(44f * scale, by + 10f * scale, 7f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        canvas.drawLine(50f * scale, by + 10f * scale, 50f * scale, by - 12f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 3f * scale })
+        canvas.drawText(state.audioTrackLabel, 68f * scale, by + 16f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textSize = 25f * scale
         })
+
+        // Vinyl disc bottom right
+        val discCx = rx
+        val discCy = by + 4f * scale
+        canvas.drawCircle(discCx, discCy, 32f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F2937.toInt() })
+        canvas.drawCircle(discCx, discCy, 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF374151.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale })
+        canvas.drawCircle(discCx, discCy, 11f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFE2C55.toInt() })
     }
 
     private fun drawAvatar(canvas: Canvas, cx: Float, cy: Float, r: Float, bmp: Bitmap?, name: String) {
+        val ringShader = LinearGradient(
+            cx - r, cy + r, cx + r, cy - r,
+            intArrayOf(0xFFF58529.toInt(), 0xFFDD2A7B.toInt(), 0xFF8134AF.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy, r + 4.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = ringShader; style = Paint.Style.STROKE; strokeWidth = 4f
+        })
         if (bmp != null) {
             val clip = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
             canvas.save(); canvas.clipPath(clip)
@@ -261,6 +283,61 @@ object SocialMockupRenderer {
         canvas.drawText(init, cx, cy + r * 0.28f, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textSize = r * 0.75f; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         })
+    }
+
+    private fun drawVectorHeart(canvas: Canvas, cx: Float, cy: Float, r: Float, filled: Boolean, color: Int, fillAll: Boolean = false) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = if (filled || fillAll) Paint.Style.FILL else Paint.Style.STROKE
+            strokeWidth = 3.6f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val hp = Path().apply {
+            moveTo(cx, cy + r * 0.9f)
+            cubicTo(cx - r * 1.45f, cy, cx - r * 0.95f, cy - r * 1.05f, cx, cy - r * 0.35f)
+            cubicTo(cx + r * 0.95f, cy - r * 1.05f, cx + r * 1.45f, cy, cx, cy + r * 0.9f)
+            close()
+        }
+        canvas.drawPath(hp, p)
+    }
+
+    private fun drawVectorComment(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color; style = Paint.Style.STROKE; strokeWidth = 3.6f; strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawCircle(cx, cy, r * 0.9f, p)
+    }
+
+    private fun drawVectorPaperPlane(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color; style = Paint.Style.STROKE; strokeWidth = 3.6f; strokeJoin = Paint.Join.ROUND
+        }
+        val path = Path().apply {
+            moveTo(cx - r, cy - r * 0.25f)
+            lineTo(cx + r, cy - r * 0.8f)
+            lineTo(cx + r * 0.15f, cy + r * 0.9f)
+            lineTo(cx - r * 0.15f, cy + r * 0.15f)
+            close()
+        }
+        canvas.drawPath(path, p)
+    }
+
+    private fun drawVectorBookmark(canvas: Canvas, cx: Float, cy: Float, r: Float, filled: Boolean, color: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = if (filled) Paint.Style.FILL else Paint.Style.STROKE
+            strokeWidth = 3.6f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val bp = Path().apply {
+            moveTo(cx - r * 0.65f, cy - r * 0.9f)
+            lineTo(cx + r * 0.65f, cy - r * 0.9f)
+            lineTo(cx + r * 0.65f, cy + r * 0.9f)
+            lineTo(cx, cy + r * 0.35f)
+            lineTo(cx - r * 0.65f, cy + r * 0.9f)
+            close()
+        }
+        canvas.drawPath(bp, p)
     }
 
     private fun drawBadge(canvas: Canvas, cx: Float, cy: Float, r: Float) {

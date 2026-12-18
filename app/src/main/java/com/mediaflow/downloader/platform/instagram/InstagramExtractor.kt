@@ -5,7 +5,12 @@ import com.mediaflow.downloader.data.model.MediaInfo
 import com.mediaflow.downloader.data.model.Platform
 import com.mediaflow.downloader.domain.extractor.MediaExtractor
 import com.mediaflow.downloader.util.NetworkClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.Request
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLEncoder
 
 class InstagramExtractor : MediaExtractor {
@@ -13,9 +18,23 @@ class InstagramExtractor : MediaExtractor {
     companion object {
         private const val TAG = "Instagram"
         private const val IG_APP_ID = "936619743392459"
+        private const val GRAPHQL_ENDPOINT = "https://www.instagram.com/api/graphql"
+        private const val DOC_ID_POLARIS_MEDIA = "27130156389949648"
+        private const val FRIENDLY_NAME_POLARIS_MEDIA = "PolarisLoggedOutDesktopWWWPostRootContentQuery"
+        private const val DOC_ID_POST_QUERY_V1 = "8845758582119845"
+        private const val FRIENDLY_NAME_POST_QUERY = "PolarisPostActionLoadPostQueryQuery"
         const val USER_AGENT_CRAWLER = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
         const val USER_AGENT_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"
     }
+
+    @Volatile
+    private var cachedCsrfToken: String = "missing"
+    @Volatile
+    private var cachedLsdToken: String = "AVqbxe3J_YA"
+    @Volatile
+    private var cachedCookieHeader: String = ""
+    @Volatile
+    private var sessionFetchedAtMs: Long = 0L
 
     override val supportedPlatform: Platform = Platform.INSTAGRAM
 
@@ -28,10 +47,10 @@ class InstagramExtractor : MediaExtractor {
 
         var normalizedUrl = InstagramUrlHandler.normalizeUrl(url)
 
-        // New Instagram share links can contain an opaque code instead of a media
-        // shortcode. Follow the redirect first so the canonical post/reel is used.
+        // New Instagram share links (/share/<opaque> or /s/<code>) can carry an opaque token
+        // instead of the real media shortcode. Follow HTTP and canonical HTML redirects first.
         if (InstagramUrlHandler.isShareLink(normalizedUrl)) {
-            val resolvedUrl = NetworkClient.resolveFinalUrl(normalizedUrl)
+            val resolvedUrl = resolveShareUrl(normalizedUrl)
             val resolvedShortcode = InstagramUrlHandler.extractShortcode(resolvedUrl)
             val resolvedStory = InstagramUrlHandler.extractStoryInfo(resolvedUrl)
             if (InstagramUrlHandler.canHandle(resolvedUrl) &&
@@ -98,26 +117,27 @@ class InstagramExtractor : MediaExtractor {
             InstagramUrlHandler.buildCleanPostUrl(shortcode)
         }
 
-        // Strategy 1: Crawler SSR Web Page (Facebook External Hit SSR contains og:video and carousel_media)
+        // Strategy 1 (Primary): Polaris Logged-Out Web GraphQL (/api/graphql)
+        // Returns full Media/Reel/Carousel/Image JSON directly without requiring user login.
+        runCatching {
+            val mediaId = InstagramUrlHandler.shortcodeToMediaId(shortcode)
+            extractViaPolarisGraphQl(mediaId, url, shortcode)
+        }.onSuccess { info ->
+            if (info.formats.isNotEmpty()) {
+                Log.i(TAG, "[Instagram] Extraction completed via Strategy 1 (Polaris GraphQL)")
+                return Result.success(info)
+            }
+        }.onFailure { e ->
+            Log.d(TAG, "[Instagram] Strategy 1 (Polaris GraphQL) failed: ${e.message}")
+            lastException = e
+        }
+
+        // Strategy 2: Crawler SSR Web Page (Facebook External Hit SSR)
         runCatching {
             extractViaWebPage(targetUrl, url, shortcode, userAgent = USER_AGENT_CRAWLER)
         }.onSuccess { info ->
             if (evaluateCandidate(info)) {
-                Log.i(TAG, "[Instagram] Extraction completed via Strategy 1 (Crawler Web Page)")
-                return Result.success(info)
-            }
-        }.onFailure { e ->
-            Log.d(TAG, "[Instagram] Strategy 1 failed: ${e.message}")
-            lastException = e
-        }
-
-        // Strategy 2: Instagram Embed Page (/embed/captioned/ with Mobile Safari UA)
-        runCatching {
-            val embedUrl = InstagramUrlHandler.buildEmbedUrl(shortcode)
-            extractViaEmbed(embedUrl, url, shortcode)
-        }.onSuccess { info ->
-            if (evaluateCandidate(info)) {
-                Log.i(TAG, "[Instagram] Extraction completed via Strategy 2 (Embed Page)")
+                Log.i(TAG, "[Instagram] Extraction completed via Strategy 2 (Crawler Web Page)")
                 return Result.success(info)
             }
         }.onFailure { e ->
@@ -125,12 +145,13 @@ class InstagramExtractor : MediaExtractor {
             if (lastException == null) lastException = e
         }
 
-        // Strategy 3: Desktop Web Page Fetch (RelayPrefetchedStreamCache / polaris)
+        // Strategy 3: Instagram Embed Page (/embed/captioned/ with Mobile Safari UA)
         runCatching {
-            extractViaWebPage(targetUrl, url, shortcode, userAgent = NetworkClient.USER_AGENT_DESKTOP)
+            val embedUrl = InstagramUrlHandler.buildEmbedUrl(shortcode)
+            extractViaEmbed(embedUrl, url, shortcode)
         }.onSuccess { info ->
             if (evaluateCandidate(info)) {
-                Log.i(TAG, "[Instagram] Extraction completed via Strategy 3 (Desktop Web Page)")
+                Log.i(TAG, "[Instagram] Extraction completed via Strategy 3 (Embed Page)")
                 return Result.success(info)
             }
         }.onFailure { e ->
@@ -138,17 +159,12 @@ class InstagramExtractor : MediaExtractor {
             if (lastException == null) lastException = e
         }
 
-        // Strategy 4: Alternative Web Page Fetch (switch between /reel/ and /p/)
+        // Strategy 4: Desktop Web Page Fetch (RelayPrefetchedStreamCache / polaris)
         runCatching {
-            val altUrl = if (isReel) {
-                InstagramUrlHandler.buildCleanPostUrl(shortcode)
-            } else {
-                InstagramUrlHandler.buildCleanReelUrl(shortcode)
-            }
-            extractViaWebPage(altUrl, url, shortcode, userAgent = USER_AGENT_CRAWLER)
+            extractViaWebPage(targetUrl, url, shortcode, userAgent = NetworkClient.USER_AGENT_DESKTOP)
         }.onSuccess { info ->
             if (evaluateCandidate(info)) {
-                Log.i(TAG, "[Instagram] Extraction completed via Strategy 4 (Alternative URL)")
+                Log.i(TAG, "[Instagram] Extraction completed via Strategy 4 (Desktop Web Page)")
                 return Result.success(info)
             }
         }.onFailure { e ->
@@ -170,17 +186,30 @@ class InstagramExtractor : MediaExtractor {
             if (lastException == null) lastException = e
         }
 
-        // Strategy 6: oEmbed API (for photos/covers when available and no candidate yet)
+        // Strategy 6: Legacy GraphQL Shortcode Query (PolarisPostActionLoadPostQueryQuery)
+        runCatching {
+            extractViaShortcodeGraphQl(shortcode, url)
+        }.onSuccess { info ->
+            if (evaluateCandidate(info)) {
+                Log.i(TAG, "[Instagram] Extraction completed via Strategy 6 (Shortcode GraphQL)")
+                return Result.success(info)
+            }
+        }.onFailure { e ->
+            Log.d(TAG, "[Instagram] Strategy 6 failed: ${e.message}")
+            if (lastException == null) lastException = e
+        }
+
+        // Strategy 7: oEmbed API fallback (for photos/covers when available and no candidate yet)
         if (!isReel && bestCandidate == null) {
             runCatching {
                 extractViaOembed(shortcode, url)
             }.onSuccess { info ->
                 if (evaluateCandidate(info)) {
-                    Log.i(TAG, "[Instagram] Extraction completed via Strategy 6 (oEmbed)")
+                    Log.i(TAG, "[Instagram] Extraction completed via Strategy 7 (oEmbed)")
                     return Result.success(info)
                 }
             }.onFailure { e ->
-                Log.d(TAG, "[Instagram] Strategy 6 failed: ${e.message}")
+                Log.d(TAG, "[Instagram] Strategy 7 failed: ${e.message}")
                 if (lastException == null) lastException = e
             }
         }
@@ -201,6 +230,187 @@ class InstagramExtractor : MediaExtractor {
             )
         }
         return Result.failure(failureReason)
+    }
+
+    private suspend fun resolveShareUrl(shareUrl: String): String {
+        val redirected = NetworkClient.resolveFinalUrl(shareUrl)
+        if (!InstagramUrlHandler.isShareLink(redirected) && InstagramUrlHandler.extractShortcode(redirected) != null) {
+            return redirected
+        }
+        val html = NetworkClient.get(
+            url = redirected,
+            headers = mapOf("Accept" to "text/html,application/xhtml+xml,*/*;q=0.8"),
+            userAgent = NetworkClient.USER_AGENT_DESKTOP,
+            maxRetries = 1
+        ).getOrNull() ?: return redirected
+
+        val canonicalMatch = Regex("""<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)
+            ?: Regex("""<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)
+        val candidateUrl = canonicalMatch?.groupValues?.getOrNull(1)
+        if (!candidateUrl.isNullOrBlank() && InstagramUrlHandler.canHandle(candidateUrl)) {
+            return candidateUrl
+        }
+        val embeddedCode = Regex(""""(?:shortcode|code)"\s*:\s*"([A-Za-z0-9_-]{5,})"""").find(html)?.groupValues?.getOrNull(1)
+        if (!embeddedCode.isNullOrBlank()) {
+            return InstagramUrlHandler.buildCleanPostUrl(embeddedCode)
+        }
+        return redirected
+    }
+
+    private suspend fun ensureSessionTokens(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && cachedCookieHeader.isNotBlank() && (now - sessionFetchedAtMs) < 10 * 60 * 1000L) {
+            return@withContext
+        }
+        try {
+            val req = Request.Builder()
+                .url("https://www.instagram.com/")
+                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
+                .header("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .get()
+                .build()
+            NetworkClient.okHttpClient.newCall(req).execute().use { resp ->
+                val setCookies = resp.headers("Set-Cookie")
+                val cookiePairs = mutableListOf<String>()
+                for (sc in setCookies) {
+                    val pair = sc.substringBefore(";").trim()
+                    if (pair.contains("=")) cookiePairs.add(pair)
+                    if (pair.startsWith("csrftoken=")) {
+                        cachedCsrfToken = pair.substringAfter("csrftoken=").trim()
+                    }
+                }
+                if (cookiePairs.isNotEmpty()) {
+                    cachedCookieHeader = cookiePairs.joinToString("; ")
+                }
+                val body = resp.body?.string().orEmpty()
+                if (cachedCsrfToken == "missing" || cachedCsrfToken.isBlank()) {
+                    Regex(""""csrf_token"\s*:\s*"([^"]+)"""").find(body)?.groupValues?.getOrNull(1)?.let {
+                        cachedCsrfToken = it
+                    }
+                }
+                Regex(""""LSD"\s*,\s*\[\]\s*,\s*\{\s*"token"\s*:\s*"([^"]+)"""").find(body)?.groupValues?.getOrNull(1)?.let {
+                    cachedLsdToken = it
+                }
+                sessionFetchedAtMs = System.currentTimeMillis()
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "[Instagram] Session warmup optional check failed: ${e.message}")
+        }
+    }
+
+    private suspend fun extractViaPolarisGraphQl(
+        mediaId: String,
+        originalUrl: String,
+        shortcode: String
+    ): MediaInfo = withContext(Dispatchers.IO) {
+        ensureSessionTokens(forceRefresh = false)
+        val variablesJson = """{"media_id":"$mediaId"}"""
+        val responseBody = executeGraphQlRequest(
+            friendlyName = FRIENDLY_NAME_POLARIS_MEDIA,
+            docId = DOC_ID_POLARIS_MEDIA,
+            variablesJson = variablesJson,
+            referer = "https://www.instagram.com/p/$shortcode/"
+        ).let { firstTry ->
+            if (firstTry.isFailure) {
+                ensureSessionTokens(forceRefresh = true)
+                executeGraphQlRequest(
+                    friendlyName = FRIENDLY_NAME_POLARIS_MEDIA,
+                    docId = DOC_ID_POLARIS_MEDIA,
+                    variablesJson = variablesJson,
+                    referer = "https://www.instagram.com/p/$shortcode/"
+                ).getOrThrow()
+            } else {
+                firstTry.getOrThrow()
+            }
+        }
+
+        val rawInfo = InstagramStreamResolver.parsePolarisGraphQlResponse(responseBody, originalUrl, shortcode)
+        val formats = DownloadOptionBuilder.buildOptions(rawInfo)
+        MediaInfo(
+            id = rawInfo.shortcode ?: shortcode,
+            originalUrl = originalUrl,
+            platform = Platform.INSTAGRAM,
+            title = rawInfo.title,
+            author = rawInfo.author,
+            thumbnailUrl = rawInfo.thumbnailUrl,
+            durationSeconds = rawInfo.durationSeconds,
+            formats = formats
+        )
+    }
+
+    private suspend fun extractViaShortcodeGraphQl(
+        shortcode: String,
+        originalUrl: String
+    ): MediaInfo = withContext(Dispatchers.IO) {
+        ensureSessionTokens(forceRefresh = false)
+        val variablesJson = """{"shortcode":"$shortcode","fetch_tagged_user_count":null,"hoisted_comment_id":null,"hoisted_reply_id":null}"""
+        val responseBody = executeGraphQlRequest(
+            friendlyName = FRIENDLY_NAME_POST_QUERY,
+            docId = DOC_ID_POST_QUERY_V1,
+            variablesJson = variablesJson,
+            referer = "https://www.instagram.com/p/$shortcode/"
+        ).getOrThrow()
+
+        val rawInfo = InstagramStreamResolver.parsePolarisGraphQlResponse(responseBody, originalUrl, shortcode)
+        val formats = DownloadOptionBuilder.buildOptions(rawInfo)
+        MediaInfo(
+            id = rawInfo.shortcode ?: shortcode,
+            originalUrl = originalUrl,
+            platform = Platform.INSTAGRAM,
+            title = rawInfo.title,
+            author = rawInfo.author,
+            thumbnailUrl = rawInfo.thumbnailUrl,
+            durationSeconds = rawInfo.durationSeconds,
+            formats = formats
+        )
+    }
+
+    private fun executeGraphQlRequest(
+        friendlyName: String,
+        docId: String,
+        variablesJson: String,
+        referer: String
+    ): Result<String> {
+        return try {
+            val formBody = FormBody.Builder()
+                .add("lsd", cachedLsdToken)
+                .add("fb_api_caller_class", "RelayModern")
+                .add("fb_api_req_friendly_name", friendlyName)
+                .add("server_timestamps", "true")
+                .add("variables", variablesJson)
+                .add("doc_id", docId)
+                .build()
+
+            val builder = Request.Builder()
+                .url(GRAPHQL_ENDPOINT)
+                .post(formBody)
+                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
+                .header("Accept", "*/*")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("X-FB-Friendly-Name", friendlyName)
+                .header("X-CSRFToken", cachedCsrfToken)
+                .header("X-FB-LSD", cachedLsdToken)
+                .header("X-IG-App-ID", IG_APP_ID)
+                .header("Origin", "https://www.instagram.com")
+                .header("Referer", referer)
+                .header("Sec-Fetch-Site", "same-origin")
+                .header("Sec-Fetch-Mode", "cors")
+
+            if (cachedCookieHeader.isNotBlank()) {
+                builder.header("Cookie", cachedCookieHeader)
+            }
+
+            NetworkClient.okHttpClient.newCall(builder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    Result.failure(IOException("HTTP ${resp.code}"))
+                } else {
+                    Result.success(resp.body?.string().orEmpty())
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     private suspend fun extractViaWebPage(

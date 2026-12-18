@@ -229,10 +229,26 @@ object WhatsAppMockupRenderer {
         bitmapLoader: (String?, Boolean, Int) -> Bitmap?
     ) {
         val isDark = state.themeMode == WhatsAppThemeMode.DARK
-        val headerBg = if (isDark) 0xFF202C33.toInt() else 0xFF008069.toInt()
-        val statusBarBg = if (isDark) 0xFF202C33.toInt() else 0xFF006E5A.toInt()
-        val headerFg = 0xFFFFFFFF.toInt()
-        val headerSubFg = if (isDark) 0xFF8696A0.toInt() else 0xFFD9ECE7.toInt()
+        val useClassic = state.header.useClassicTealHeader
+        val headerBg = when {
+            isDark -> if (useClassic) 0xFF202C33.toInt() else 0xFF0B141A.toInt()
+            useClassic -> 0xFF008069.toInt()
+            else -> 0xFFFFFFFF.toInt()
+        }
+        val statusBarBg = when {
+            isDark -> if (useClassic) 0xFF202C33.toInt() else 0xFF0B141A.toInt()
+            useClassic -> 0xFF006E5A.toInt()
+            else -> 0xFFFFFFFF.toInt()
+        }
+        val headerFg = if (isDark || useClassic) 0xFFFFFFFF.toInt() else 0xFF111B21.toInt()
+        val effectiveSub = WhatsAppPresets.effectiveHeaderSubtitle(state)
+        val isLiveStatus = effectiveSub.equals("online", true) || effectiveSub.startsWith("typing", true) || effectiveSub.startsWith("recording", true)
+        val headerSubFg = when {
+            !useClassic && isLiveStatus -> if (isDark) 0xFF25D366.toInt() else 0xFF008069.toInt()
+            isDark -> 0xFF8696A0.toInt()
+            useClassic -> 0xFFD9ECE7.toInt()
+            else -> 0xFF667781.toInt()
+        }
 
         val systemBarH = 84f
         val headerH = 162f
@@ -250,6 +266,12 @@ object WhatsAppMockupRenderer {
         // 3. Top status bar & WhatsApp header (drawn after feed so nothing clips over header)
         drawSystemBar(canvas, state.systemBar, statusBarBg, headerFg, 0f, systemBarH)
         drawChatHeader(canvas, state, systemBarH, headerH, headerBg, headerFg, headerSubFg, bitmapLoader)
+        if (!useClassic) {
+            canvas.drawLine(0f, chatTop - 1f, EXPORT_WIDTH.toFloat(), chatTop - 1f, Paint().apply {
+                color = if (isDark) 0xFF202C33.toInt() else 0xFFE9EDEF.toInt()
+                strokeWidth = 2f
+            })
+        }
 
         // 4. Bottom composer / channel footer bar
         drawBottomFooter(canvas, state, chatBottom, footerH, isDark)
@@ -281,27 +303,83 @@ object WhatsAppMockupRenderer {
                 canvas.save()
                 canvas.clipRect(area)
                 val doodlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isDark) Color.argb(18, 255, 255, 255) else Color.argb(24, 105, 92, 74)
+                    color = if (isDark) Color.argb(20, 209, 215, 219) else Color.argb(26, 102, 88, 70)
                     style = Paint.Style.STROKE
-                    strokeWidth = 3f
+                    strokeWidth = 2.6f
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
                 }
-                val step = 170f
+                val step = 128f
                 var row = 0
-                var y = area.top - 40f
+                var y = area.top - 30f
                 while (y < area.bottom + step) {
                     var col = 0
-                    var x = if (row % 2 == 0) 20f else -50f
+                    var x = if (row % 2 == 0) 14f else -46f
                     while (x < area.right + step) {
-                        when ((row + col) % 4) {
-                            0 -> canvas.drawCircle(x + 40f, y + 40f, 22f, doodlePaint)
-                            1 -> canvas.drawRoundRect(RectF(x + 15f, y + 20f, x + 75f, y + 65f), 14f, 14f, doodlePaint)
-                            2 -> canvas.drawLine(x + 20f, y + 60f, x + 65f, y + 25f, doodlePaint)
-                            else -> canvas.drawOval(RectF(x + 20f, y + 24f, x + 68f, y + 58f), doodlePaint)
+                        val cx = x + 36f
+                        val cy = y + 36f
+                        val tilt = (((row * 3 + col * 5) % 5) - 2) * 14f
+                        canvas.save()
+                        canvas.rotate(tilt, cx, cy)
+                        when ((row * 3 + col) % 8) {
+                            0 -> {
+                                // Speech bubble doodle
+                                canvas.drawRoundRect(RectF(cx - 18f, cy - 13f, cx + 18f, cy + 11f), 7f, 7f, doodlePaint)
+                                canvas.drawCircle(cx - 7f, cy - 1f, 1.5f, doodlePaint)
+                                canvas.drawCircle(cx, cy - 1f, 1.5f, doodlePaint)
+                                canvas.drawCircle(cx + 7f, cy - 1f, 1.5f, doodlePaint)
+                            }
+                            1 -> {
+                                // Camera outline doodle
+                                canvas.drawRoundRect(RectF(cx - 17f, cy - 11f, cx + 17f, cy + 13f), 5f, 5f, doodlePaint)
+                                canvas.drawCircle(cx, cy + 1f, 6.5f, doodlePaint)
+                            }
+                            2 -> {
+                                // Heart outline doodle
+                                val hp = Path().apply {
+                                    moveTo(cx, cy + 12f)
+                                    cubicTo(cx - 22f, cy - 2f, cx - 14f, cy - 18f, cx, cy - 6f)
+                                    cubicTo(cx + 14f, cy - 18f, cx + 22f, cy - 2f, cx, cy + 12f)
+                                }
+                                canvas.drawPath(hp, doodlePaint)
+                            }
+                            3 -> {
+                                // Music eighth note doodle
+                                canvas.drawCircle(cx - 6f, cy + 9f, 5.5f, doodlePaint)
+                                canvas.drawCircle(cx + 10f, cy + 6f, 5.5f, doodlePaint)
+                                canvas.drawLine(cx - 1f, cy + 9f, cx - 1f, cy - 12f, doodlePaint)
+                                canvas.drawLine(cx + 15f, cy + 6f, cx + 15f, cy - 15f, doodlePaint)
+                                canvas.drawLine(cx - 1f, cy - 12f, cx + 15f, cy - 15f, doodlePaint)
+                            }
+                            4 -> {
+                                // Crescent moon doodle
+                                canvas.drawArc(RectF(cx - 15f, cy - 15f, cx + 15f, cy + 15f), 40f, 250f, false, doodlePaint)
+                                canvas.drawArc(RectF(cx - 6f, cy - 13f, cx + 16f, cy + 12f), 70f, 195f, false, doodlePaint)
+                            }
+                            5 -> {
+                                // Smiley doodle
+                                canvas.drawCircle(cx, cy, 15f, doodlePaint)
+                                canvas.drawCircle(cx - 5f, cy - 4f, 1.5f, doodlePaint)
+                                canvas.drawCircle(cx + 5f, cy - 4f, 1.5f, doodlePaint)
+                                canvas.drawArc(RectF(cx - 8f, cy - 4f, cx + 8f, cy + 9f), 20f, 140f, false, doodlePaint)
+                            }
+                            6 -> {
+                                // Coffee mug doodle
+                                canvas.drawRoundRect(RectF(cx - 12f, cy - 8f, cx + 10f, cy + 14f), 4f, 4f, doodlePaint)
+                                canvas.drawArc(RectF(cx + 8f, cy - 4f, cx + 17f, cy + 8f), -90f, 180f, false, doodlePaint)
+                            }
+                            else -> {
+                                // 4-point sparkle / clock doodle
+                                canvas.drawCircle(cx, cy, 14f, doodlePaint)
+                                canvas.drawLine(cx, cy, cx, cy - 8f, doodlePaint)
+                                canvas.drawLine(cx, cy, cx + 6f, cy + 3f, doodlePaint)
+                            }
                         }
+                        canvas.restore()
                         x += step
                         col++
                     }
-                    y += step * 0.85f
+                    y += step * 0.88f
                     row++
                 }
                 canvas.restore()
@@ -469,19 +547,37 @@ object WhatsAppMockupRenderer {
 
         val isDark = state.themeMode == WhatsAppThemeMode.DARK
         val maxBubbleW = if (state.mode == WhatsAppMode.CHANNEL) 960f else 810f
+        val showDatePill = state.dateDividerText.isNotBlank() && state.mode != WhatsAppMode.STATUS
+        val dateChipH = if (showDatePill) 64f else 0f
 
         val measured = state.messages.map { item ->
             val h = measureMessageHeight(item, state.mode, maxBubbleW, bitmapLoader)
             item to h
         }
-        val gap = 22f
-        val totalHeight = measured.sumOf { it.second.toDouble() }.toFloat() + gap * (measured.size - 1).coerceAtLeast(0)
+        val gap = 20f
+        val totalHeight = dateChipH + measured.sumOf { it.second.toDouble() }.toFloat() + gap * (measured.size - 1).coerceAtLeast(0)
         val viewportH = bottomY - topY
 
         var curY = if (totalHeight > viewportH) {
             bottomY - totalHeight
         } else {
             topY + 10f
+        }
+
+        if (showDatePill && curY >= topY - 20f) {
+            val dpPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isDark) 0xFF8696A0.toInt() else 0xFF54656F.toInt()
+                textSize = 26f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val pillW = (dpPaint.measureText(state.dateDividerText) + 56f).coerceAtLeast(140f)
+            val pillRect = RectF((EXPORT_WIDTH - pillW) / 2f, curY, (EXPORT_WIDTH + pillW) / 2f, curY + 46f)
+            canvas.drawRoundRect(pillRect, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isDark) 0xFF182229.toInt() else 0xFFFFFFFF.toInt()
+            })
+            canvas.drawText(state.dateDividerText, pillRect.centerX(), pillRect.centerY() + 9f, dpPaint)
+            curY += dateChipH
         }
 
         for ((item, h) in measured) {
@@ -609,17 +705,19 @@ object WhatsAppMockupRenderer {
         val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bubbleBg }
         canvas.drawRoundRect(bubbleRect, 24f, 24f, bubblePaint)
 
-        // Bubble tail triangle on top corner
+        // Smooth curved Bezier speech-bubble tail on top corner (real WhatsApp shape)
         if (!isChannel) {
             val tail = Path().apply {
                 if (isOutgoing) {
-                    moveTo(bubbleRect.right - 14f, bubbleRect.top)
+                    moveTo(bubbleRect.right - 22f, bubbleRect.top)
                     lineTo(bubbleRect.right + 16f, bubbleRect.top)
-                    lineTo(bubbleRect.right - 2f, bubbleRect.top + 26f)
+                    quadTo(bubbleRect.right + 20f, bubbleRect.top + 3f, bubbleRect.right + 12f, bubbleRect.top + 12f)
+                    lineTo(bubbleRect.right - 2f, bubbleRect.top + 30f)
                 } else {
-                    moveTo(bubbleRect.left + 14f, bubbleRect.top)
+                    moveTo(bubbleRect.left + 22f, bubbleRect.top)
                     lineTo(bubbleRect.left - 16f, bubbleRect.top)
-                    lineTo(bubbleRect.left + 2f, bubbleRect.top + 26f)
+                    quadTo(bubbleRect.left - 20f, bubbleRect.top + 3f, bubbleRect.left - 12f, bubbleRect.top + 12f)
+                    lineTo(bubbleRect.left + 2f, bubbleRect.top + 30f)
                 }
                 close()
             }
@@ -631,12 +729,21 @@ object WhatsAppMockupRenderer {
         val contentW = (desiredWidth - innerPadH * 2).toInt().coerceAtLeast(180)
 
         if (item.isPinned) {
-            val pinPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFF00A884.toInt()
-                textSize = 26f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                strokeCap = Paint.Cap.ROUND
             }
-            canvas.drawText("📌 Pinned", contentLeft, cursorY + 22f, pinPaint)
+            val px = contentLeft + 10f
+            val py = cursorY + 12f
+            canvas.drawCircle(px, py - 4f, 6f, pinPaint)
+            canvas.drawLine(px, py + 2f, px, py + 11f, pinPaint)
+            canvas.drawText("Pinned", contentLeft + 26f, cursorY + 20f, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF00A884.toInt()
+                textSize = 25f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            })
             cursorY += 38f
         }
 
@@ -731,38 +838,58 @@ object WhatsAppMockupRenderer {
 
             MessageContentType.VOICE_NOTE -> {
                 val playCx = contentLeft + 34f
-                val playCy = cursorY + 44f
-                canvas.drawCircle(playCx, playCy, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isDark) 0xFF2A3942.toInt() else 0xFFE2E8F0.toInt()
-                })
+                val playCy = cursorY + 42f
                 val tri = Path().apply {
-                    moveTo(playCx - 8f, playCy - 14f)
-                    lineTo(playCx + 16f, playCy)
-                    lineTo(playCx - 8f, playCy + 14f)
+                    moveTo(playCx - 10f, playCy - 16f)
+                    lineTo(playCx + 18f, playCy)
+                    lineTo(playCx - 10f, playCy + 16f)
                     close()
                 }
                 canvas.drawPath(tri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = metaColor })
 
-                // Waveform bars
-                val waveStart = playCx + 52f
-                val waveEnd = bubbleRect.right - innerPadH - 70f
+                // Sender avatar + green/blue mic badge on right side (real WhatsApp voice note layout)
+                val vAvatarR = 34f
+                val vAvatarCx = bubbleRect.right - innerPadH - vAvatarR
+                val vAvatarCy = playCy + 4f
+                val senderBmp = if (!isOutgoing) bitmapLoader(state.header.avatarUri, false, 160) else null
+                drawAvatarCircle(
+                    canvas, vAvatarCx, vAvatarCy, vAvatarR, senderBmp,
+                    if (isOutgoing) "Me" else item.senderName.ifBlank { state.header.title },
+                    if (isOutgoing) 0xFF00A884.toInt() else item.senderColorArgb.toInt()
+                )
+                // Mic badge overlay
+                val micBadgeCx = vAvatarCx - vAvatarR + 6f
+                val micBadgeCy = vAvatarCy + vAvatarR - 8f
+                canvas.drawCircle(micBadgeCx, micBadgeCy, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bubbleBg })
+                val micTint = if (item.deliveryStatus == DeliveryStatus.DOUBLE_BLUE_TICK && isOutgoing) 0xFF53BDEB.toInt() else 0xFF1DAB61.toInt()
+                canvas.drawRoundRect(RectF(micBadgeCx - 4f, micBadgeCy - 8f, micBadgeCx + 4f, micBadgeCy + 3f), 4f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = micTint })
+                canvas.drawLine(micBadgeCx, micBadgeCy + 3f, micBadgeCx, micBadgeCy + 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = micTint; strokeWidth = 2.5f })
+
+                // Waveform bars + blue scrubber playhead dot
+                val waveStart = playCx + 38f
+                val waveEnd = vAvatarCx - vAvatarR - 26f
                 val bars = item.voiceWaveform.ifEmpty { WhatsAppPalettes.defaultWaveform }
-                val step = ((waveEnd - waveStart) / bars.size.coerceAtLeast(1)).coerceAtLeast(10f)
+                val step = ((waveEnd - waveStart) / bars.size.coerceAtLeast(1)).coerceAtLeast(9f)
+                val playedSplit = bars.size / 3
+                var scrubberX = waveStart + playedSplit * step
                 bars.forEachIndexed { idx, amp ->
                     val bx = waveStart + idx * step
                     if (bx < waveEnd) {
-                        val bh = (12f + amp.coerceIn(0.15f, 1f) * 44f)
-                        val barColor = if (idx < bars.size / 3) 0xFF53BDEB.toInt() else metaColor
+                        val bh = (12f + amp.coerceIn(0.15f, 1f) * 42f)
+                        val barColor = if (idx < playedSplit) 0xFF53BDEB.toInt() else metaColor
                         canvas.drawRoundRect(
-                            RectF(bx, playCy - bh / 2f, bx + (step * 0.52f).coerceAtMost(8f), playCy + bh / 2f),
+                            RectF(bx, playCy - bh / 2f, bx + (step * 0.50f).coerceAtMost(7f), playCy + bh / 2f),
                             4f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = barColor }
                         )
                     }
                 }
+                canvas.drawCircle(scrubberX.coerceAtMost(waveEnd - 6f), playCy, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF53BDEB.toInt()
+                })
 
                 val durPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = metaColor
-                    textSize = 26f
+                    textSize = 25f
                 }
                 canvas.drawText(item.voiceDuration.ifBlank { "0:24" }, waveStart, playCy + 46f, durPaint)
                 cursorY += 112f
@@ -1053,13 +1180,14 @@ object WhatsAppMockupRenderer {
                 addRoundRect(topHeaderRect, floatArrayOf(42f, 42f, 42f, 42f, 0f, 0f, 0f, 0f), Path.Direction.CW)
             }
             canvas.drawPath(topBarPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF008069.toInt() })
+            drawVectorEyeIcon(canvas, 62f, sheetTop + 60f, 17f, Color.WHITE)
             canvas.drawText(
-                "👁  Viewed by ${status.viewerCount}",
-                44f,
+                "Viewed by ${status.viewerCount}",
+                96f,
                 sheetTop + 72f,
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.WHITE
-                    textSize = 36f
+                    textSize = 35f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
             )
@@ -1079,18 +1207,36 @@ object WhatsAppMockupRenderer {
                 vy += 102f
             }
         } else {
-            val pillW = 240f
+            val pillW = 220f
             val pillRect = RectF((EXPORT_WIDTH - pillW) / 2f, EXPORT_HEIGHT - 130f, (EXPORT_WIDTH + pillW) / 2f, EXPORT_HEIGHT - 60f)
             canvas.drawRoundRect(pillRect, 35f, 35f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(120, 0, 0, 0)
             })
-            canvas.drawText("👁  ${status.viewerCount}", EXPORT_WIDTH / 2f, pillRect.centerY() + 11f, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            drawVectorEyeIcon(canvas, pillRect.left + 58f, pillRect.centerY(), 16f, Color.WHITE)
+            canvas.drawText("${status.viewerCount}", pillRect.left + 94f, pillRect.centerY() + 11f, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = 34f
-                textAlign = Paint.Align.CENTER
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             })
         }
+    }
+
+    private fun drawVectorEyeIcon(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val eyePath = Path().apply {
+            moveTo(cx - r * 1.25f, cy)
+            quadTo(cx, cy - r * 1.05f, cx + r * 1.25f, cy)
+            quadTo(cx, cy + r * 1.05f, cx - r * 1.25f, cy)
+            close()
+        }
+        canvas.drawPath(eyePath, p)
+        canvas.drawCircle(cx, cy, r * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
     }
 
     private fun drawAvatarCircle(

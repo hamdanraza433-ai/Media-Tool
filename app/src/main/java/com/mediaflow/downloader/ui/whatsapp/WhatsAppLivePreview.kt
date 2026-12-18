@@ -184,13 +184,30 @@ private fun PreviewSystemBar(
 @Composable
 private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
     val isDark = state.themeMode == WhatsAppThemeMode.DARK
-    val statusBarBg = if (isDark) Color(0xFF202C33) else Color(0xFF006E5A)
-    val headerBg = if (isDark) Color(0xFF202C33) else Color(0xFF008069)
-    val subFg = if (isDark) Color(0xFF8696A0) else Color(0xFFD9ECE7)
+    val useClassic = state.header.useClassicTealHeader
+    val statusBarBg = when {
+        isDark -> if (useClassic) Color(0xFF202C33) else Color(0xFF0B141A)
+        useClassic -> Color(0xFF006E5A)
+        else -> Color.White
+    }
+    val headerBg = when {
+        isDark -> if (useClassic) Color(0xFF202C33) else Color(0xFF0B141A)
+        useClassic -> Color(0xFF008069)
+        else -> Color.White
+    }
+    val headerFg = if (isDark || useClassic) Color.White else Color(0xFF111B21)
+    val effectiveSub = WhatsAppPresets.effectiveHeaderSubtitle(state)
+    val isLiveStatus = effectiveSub.equals("online", true) || effectiveSub.startsWith("typing", true) || effectiveSub.startsWith("recording", true)
+    val subFg = when {
+        !useClassic && isLiveStatus -> if (isDark) Color(0xFF25D366) else Color(0xFF008069)
+        isDark -> Color(0xFF8696A0)
+        useClassic -> Color(0xFFD9ECE7)
+        else -> Color(0xFF667781)
+    }
     val baseWallpaper = Color(WhatsAppPresets.resolvedWallpaperColor(state))
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PreviewSystemBar(bar = state.systemBar, bgColor = statusBarBg)
+        PreviewSystemBar(bar = state.systemBar, bgColor = statusBarBg, fgColor = headerFg)
 
         // Authentic Header
         Row(
@@ -203,7 +220,7 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = null,
-                tint = Color.White,
+                tint = headerFg,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(4.dp))
@@ -218,7 +235,7 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = state.header.title.ifBlank { "WhatsApp" },
-                        color = Color.White,
+                        color = headerFg,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -236,7 +253,7 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
                     }
                 }
                 Text(
-                    text = WhatsAppPresets.effectiveHeaderSubtitle(state),
+                    text = effectiveSub,
                     color = subFg,
                     fontSize = 9.sp,
                     maxLines = 1,
@@ -244,18 +261,26 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
                 )
             }
             if (state.mode == WhatsAppMode.CHANNEL) {
-                Icon(Icons.Default.NotificationsNone, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.NotificationsNone, contentDescription = null, tint = headerFg, modifier = Modifier.size(15.dp))
             } else {
                 if (state.header.showVideoCall) {
-                    Icon(Icons.Default.Videocam, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Default.Videocam, contentDescription = null, tint = headerFg, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 if (state.header.showVoiceCall) {
-                    Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Call, contentDescription = null, tint = headerFg, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                 }
             }
-            Icon(Icons.Default.MoreVert, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+            Icon(Icons.Default.MoreVert, contentDescription = null, tint = headerFg, modifier = Modifier.size(15.dp))
+        }
+        if (!useClassic) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.8.dp)
+                    .background(if (isDark) Color(0xFF202C33) else Color(0xFFE9EDEF))
+            )
         }
 
         // Chat Wallpaper + Messages Feed + Bottom Bar
@@ -279,23 +304,31 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
                 )
             } else if (state.wallpaperStyle == WallpaperStyle.PATTERN) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val doodleColor = if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF6B5D4A).copy(alpha = 0.08f)
-                    val step = 42.dp.toPx()
+                    val doodleColor = if (isDark) Color(0xFFD1D7DB).copy(alpha = 0.06f) else Color(0xFF665846).copy(alpha = 0.09f)
+                    val step = 34.dp.toPx()
                     var row = 0
                     var y = 0f
                     while (y < size.height + step) {
                         var col = 0
-                        var x = if (row % 2 == 0) 6.dp.toPx() else -12.dp.toPx()
+                        var x = if (row % 2 == 0) 4.dp.toPx() else -10.dp.toPx()
                         while (x < size.width + step) {
-                            when ((row + col) % 3) {
-                                0 -> drawCircle(doodleColor, radius = 6.dp.toPx(), center = Offset(x + 12.dp.toPx(), y + 12.dp.toPx()), style = Stroke(1.dp.toPx()))
-                                1 -> drawRoundRect(doodleColor, topLeft = Offset(x + 4.dp.toPx(), y + 6.dp.toPx()), size = Size(16.dp.toPx(), 11.dp.toPx()), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()), style = Stroke(1.dp.toPx()))
-                                else -> drawLine(doodleColor, Offset(x + 6.dp.toPx(), y + 16.dp.toPx()), Offset(x + 18.dp.toPx(), y + 6.dp.toPx()), strokeWidth = 1.dp.toPx())
+                            val cx = x + 10.dp.toPx()
+                            val cy = y + 10.dp.toPx()
+                            when ((row * 3 + col) % 6) {
+                                0 -> drawCircle(doodleColor, radius = 4.5.dp.toPx(), center = Offset(cx, cy), style = Stroke(0.9.dp.toPx()))
+                                1 -> drawRoundRect(doodleColor, topLeft = Offset(cx - 5.dp.toPx(), cy - 4.dp.toPx()), size = Size(10.dp.toPx(), 7.dp.toPx()), cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()), style = Stroke(0.9.dp.toPx()))
+                                2 -> drawArc(doodleColor, startAngle = 40f, sweepAngle = 240f, useCenter = false, topLeft = Offset(cx - 4.dp.toPx(), cy - 4.dp.toPx()), size = Size(8.dp.toPx(), 8.dp.toPx()), style = Stroke(0.9.dp.toPx()))
+                                3 -> {
+                                    drawLine(doodleColor, Offset(cx - 3.dp.toPx(), cy + 3.dp.toPx()), Offset(cx - 3.dp.toPx(), cy - 4.dp.toPx()), strokeWidth = 0.9.dp.toPx())
+                                    drawLine(doodleColor, Offset(cx - 3.dp.toPx(), cy - 4.dp.toPx()), Offset(cx + 3.dp.toPx(), cy - 5.dp.toPx()), strokeWidth = 0.9.dp.toPx())
+                                }
+                                4 -> drawRoundRect(doodleColor, topLeft = Offset(cx - 4.5.dp.toPx(), cy - 3.5.dp.toPx()), size = Size(9.dp.toPx(), 6.5.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()), style = Stroke(0.9.dp.toPx()))
+                                else -> drawLine(doodleColor, Offset(cx - 3.dp.toPx(), cy + 3.dp.toPx()), Offset(cx + 4.dp.toPx(), cy - 3.dp.toPx()), strokeWidth = 0.9.dp.toPx())
                             }
                             x += step
                             col++
                         }
-                        y += step * 0.85f
+                        y += step * 0.86f
                         row++
                     }
                 }
@@ -311,6 +344,23 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
+                    if (state.dateDividerText.isNotBlank()) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = RoundedCornerShape(7.dp),
+                                color = if (isDark) Color(0xFF182229) else Color.White,
+                                shadowElevation = 0.5.dp
+                            ) {
+                                Text(
+                                    text = state.dateDividerText,
+                                    color = if (isDark) Color(0xFF8696A0) else Color(0xFF54656F),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
                     state.messages.forEach { msg ->
                         PreviewMessageBubble(
                             item = msg,
@@ -366,7 +416,7 @@ private fun ChatOrChannelPreview(state: WhatsAppMockupState) {
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF00A884)),
+                                .background(Color(0xFF1DAB61)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Default.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))

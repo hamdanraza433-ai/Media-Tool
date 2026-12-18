@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +74,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,7 +100,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
 
     val urlInput by viewModel.urlInput.collectAsState()
     val detectionResult by viewModel.detectionResult.collectAsState()
@@ -298,7 +297,8 @@ fun HomeScreen(
                             }
                             FilledTonalButton(
                                 onClick = {
-                                    val clip = clipboardManager.getText()?.text
+                                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
                                     if (!clip.isNullOrBlank()) {
                                         viewModel.pasteFromClipboard(clip)
                                     } else {
@@ -543,7 +543,7 @@ fun HomeScreen(
                 title = "GIF & Stickers",
                 subtitle = "Creator",
                 icon = Icons.Default.Gif,
-                color = Color(0xFFE11D48),
+                color = Color(0xFFB91C1C),
                 onClick = { onNavigateToTools(3) },
                 modifier = Modifier.weight(1f)
             )
@@ -555,7 +555,7 @@ fun HomeScreen(
             title = "Fake Image Gen",
             subtitle = "WhatsApp, X, News & IG/TikTok PNG/JPG",
             icon = Icons.Default.AutoAwesome,
-            color = Color(0xFF00A884),
+            color = Color(0xFF008069),
             onClick = { onNavigateToTools(4) },
             modifier = Modifier.fillMaxWidth()
         )
@@ -678,9 +678,11 @@ fun HomeStudioTile(
 ) {
     Card(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(DesignTokens.radiusMd)
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+        shape = DesignTokens.radiusMd,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
             modifier = Modifier
@@ -691,11 +693,11 @@ fun HomeStudioTile(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(color.copy(alpha = 0.15f)),
+                    .clip(DesignTokens.radiusSm)
+                    .background(color.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column {
@@ -714,9 +716,11 @@ fun HomeRecentItemCard(
     Card(
         modifier = Modifier
             .width(130.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(DesignTokens.radiusSm)
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+        shape = DesignTokens.radiusSm,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column {
             Box(

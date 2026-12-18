@@ -444,11 +444,28 @@ private fun SocialLivePreview(state: SocialMockupState, modifier: Modifier = Mod
 
 @Composable
 private fun SocialAvatar(uri: String?, name: String, sizeDp: Int) {
-    if (!uri.isNullOrBlank()) {
-        AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
-    } else {
-        Box(modifier = Modifier.size(sizeDp.dp).clip(CircleShape).background(Color(0xFFE11D48)), contentAlignment = Alignment.Center) {
-            Text(name.take(2).uppercase().ifBlank { "M" }, color = Color.White, fontSize = (sizeDp * 0.36f).sp, fontWeight = FontWeight.Bold)
+    val igRing = androidx.compose.ui.graphics.Brush.linearGradient(
+        colors = listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
+    )
+    Box(
+        modifier = Modifier
+            .size((sizeDp + 4).dp)
+            .clip(CircleShape)
+            .background(igRing)
+            .padding(2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!uri.isNullOrBlank()) {
+            AsyncImage(
+                model = uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(sizeDp.dp).clip(CircleShape)
+            )
+        } else {
+            Box(modifier = Modifier.size(sizeDp.dp).clip(CircleShape).background(Color(0xFFE11D48)), contentAlignment = Alignment.Center) {
+                Text(name.take(2).uppercase().ifBlank { "M" }, color = Color.White, fontSize = (sizeDp * 0.36f).sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

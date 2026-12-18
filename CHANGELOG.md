@@ -6,23 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
 ### Added
 
 - Brand system: master logo, transparent mark, app-icon exports, README header, social preview, and feature graphic.
 - Documentation suite: architecture, features, installation, FAQ, privacy, and documentation index.
-- Screenshot capture standards with a canonical naming scheme.
-- Contributor Covenant code of conduct and a release-notes template.
-- Richer issue forms with platform/device fields and a template chooser.
+- Automated tag-triggered release workflow (`.github/workflows/release.yml`) publishing `MediaFlow-Downloader.apk` on `v*` tags.
+- Screenshot capture standards, Contributor Covenant code of conduct, release-notes template, and issue forms.
+- WhatsApp modern 2025/2026 light/obsidian header toggle (`useClassicTealHeader`), `"Today"` date divider pill, and dense micro-doodle wallpaper texture.
 
 ### Changed
 
-- Redesigned the README with accurate capability tables, platform caveats, build instructions, privacy notes, roadmap, and credits.
-- Expanded contribution and pull-request guidance.
-- Reformatted the changelog to Keep a Changelog structure.
+- **Instagram Extraction Engine**: Added `PolarisLoggedOutDesktopWWWPostRootContentQuery` (`POST /api/graphql`) as primary strategy with session token warmup (`csrftoken`/`lsd`), `if_not_gated_logged_out` strict node parsing (blocking unrelated timeline items), `BigInteger` shortcode-to-media-ID conversion, `/share/` HTML canonical fallback, and share-sheet prose URL extraction.
+- **UI & Visual Design**: Replaced generic indigo/cyan/slate styling with an editorial Material 3 palette — Deep Pine Teal (`#0D7C66` / `#2AB693`), Warm Terracotta (`#C25E2A`), Warm Studio Ivory (`#FAF9F6`), and True Obsidian Charcoal (`#0E0F11`) with 1dp bordered surface cards.
+- **Real-App Mockup Fidelity**: Upgraded X/Twitter (`XMockupRenderer`), IG/TikTok (`SocialMockupRenderer`), WhatsApp (`WhatsAppMockupRenderer`), and News (`NewsMockupRenderer`) Canvas renderers from emoji/basic shapes to native vector `Path` action icons, scalloped verification burst badges, Instagram gradient rings, curved Bezier WhatsApp bubble tails, voice note avatar/mic badges, newsprint paper grain, and angled broadcast lower-third ribbons.
+- Redesigned README, changelog, and FAQ to accurately reflect implementation details (`versionCode = 2`, `versionName = "1.1.0"`).
 
 ### Fixed
 
-- Corrected documentation claims that did not match the implementation (notifications, settings wiring, format support, and background downloads).
+- Broken Instagram link extraction caused by login-walled HTML/embed/oEmbed/API v1 responses.
+- Documentation claims that did not match the implementation.
 
 ## [1.0.0] - 2026-12-13
 
@@ -78,5 +82,6 @@ The first public, signed release.
 - The APK is universal (~55 MB); there are no per-ABI splits.
 - Real device screenshots are not yet included in the repository.
 
-[Unreleased]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/hamdanraza433-ai/Media-Tool/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hamdanraza433-ai/Media-Tool/releases/tag/v1.0.0

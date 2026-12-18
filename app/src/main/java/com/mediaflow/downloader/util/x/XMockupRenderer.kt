@@ -23,8 +23,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * High-resolution (1080px wide) Canvas renderer for X (formerly Twitter) mockups,
@@ -559,6 +561,9 @@ object XMockupRenderer {
         }
     }
 
+    private enum class MetricKind { REPLY, REPOST, LIKE, VIEWS, BOOKMARK }
+    private data class MetricSlot(val kind: MetricKind, val active: Boolean, val count: String, val color: Int)
+
     private fun drawActionMetricsRow(
         canvas: Canvas,
         post: XPostItem,
@@ -569,25 +574,88 @@ object XMockupRenderer {
         showCounts: Boolean
     ) {
         val slots = listOf(
-            MetricSlot("💬", post.repliesCount, if (post.isReplied) 0xFF1D9BF0.toInt() else defaultColor),
-            MetricSlot("🔁", post.repostsCount, if (post.isReposted) 0xFF00BA7C.toInt() else defaultColor),
-            MetricSlot(if (post.isLiked) "❤️" else "🤍", post.likesCount, if (post.isLiked) 0xFFF91880.toInt() else defaultColor),
-            MetricSlot("📊", post.viewsCount, defaultColor),
-            MetricSlot("🔖", post.bookmarksCount, if (post.isBookmarked) 0xFF1D9BF0.toInt() else defaultColor)
+            MetricSlot(MetricKind.REPLY, post.isReplied, post.repliesCount, if (post.isReplied) 0xFF1D9BF0.toInt() else defaultColor),
+            MetricSlot(MetricKind.REPOST, post.isReposted, post.repostsCount, if (post.isReposted) 0xFF00BA7C.toInt() else defaultColor),
+            MetricSlot(MetricKind.LIKE, post.isLiked, post.likesCount, if (post.isLiked) 0xFFF91880.toInt() else defaultColor),
+            MetricSlot(MetricKind.VIEWS, false, post.viewsCount, defaultColor),
+            MetricSlot(MetricKind.BOOKMARK, post.isBookmarked, post.bookmarksCount, if (post.isBookmarked) 0xFF1D9BF0.toInt() else defaultColor)
         )
         val step = (right - left) / slots.size.toFloat()
+        val cy = baselineY - 10f
         slots.forEachIndexed { idx, slot ->
             val x = left + idx * step
-            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = slot.color
-                textSize = 27f
+            drawVectorMetricIcon(canvas, slot.kind, slot.active, x + 13f, cy, 13f, slot.color)
+            if (showCounts && slot.count.isNotBlank()) {
+                val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = slot.color
+                    textSize = 26f
+                }
+                canvas.drawText(slot.count, x + 36f, baselineY, tp)
             }
-            val label = if (showCounts && slot.count.isNotBlank()) "${slot.icon} ${slot.count}" else slot.icon
-            canvas.drawText(label, x, baselineY, tp)
         }
     }
 
-    private data class MetricSlot(val icon: String, val count: String, val color: Int)
+    private fun drawVectorMetricIcon(canvas: Canvas, kind: MetricKind, active: Boolean, cx: Float, cy: Float, r: Float, color: Int) {
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.FILL
+        }
+        when (kind) {
+            MetricKind.REPLY -> {
+                val p = Path().apply {
+                    addRoundRect(RectF(cx - r, cy - r * 0.85f, cx + r, cy + r * 0.65f), r * 0.45f, r * 0.45f, Path.Direction.CW)
+                    moveTo(cx - r * 0.35f, cy + r * 0.65f)
+                    lineTo(cx - r * 0.55f, cy + r * 1.1f)
+                    lineTo(cx + r * 0.05f, cy + r * 0.65f)
+                }
+                canvas.drawPath(p, stroke)
+            }
+            MetricKind.REPOST -> {
+                val p = Path().apply {
+                    moveTo(cx - r * 0.9f, cy - r * 0.35f); lineTo(cx + r * 0.45f, cy - r * 0.35f)
+                    moveTo(cx - r * 0.9f, cy - r * 0.35f); lineTo(cx - r * 0.9f, cy + r * 0.45f)
+                    moveTo(cx + r * 0.15f, cy - r * 0.65f); lineTo(cx + r * 0.5f, cy - r * 0.35f); lineTo(cx + r * 0.15f, cy - r * 0.05f)
+                    moveTo(cx + r * 0.9f, cy + r * 0.35f); lineTo(cx - r * 0.45f, cy + r * 0.35f)
+                    moveTo(cx + r * 0.9f, cy + r * 0.35f); lineTo(cx + r * 0.9f, cy - r * 0.45f)
+                    moveTo(cx - r * 0.15f, cy + r * 0.65f); lineTo(cx - r * 0.5f, cy + r * 0.35f); lineTo(cx - r * 0.15f, cy + r * 0.05f)
+                }
+                canvas.drawPath(p, stroke)
+            }
+            MetricKind.LIKE -> {
+                val hp = Path().apply {
+                    moveTo(cx, cy + r * 0.9f)
+                    cubicTo(cx - r * 1.45f, cy, cx - r * 0.95f, cy - r * 1.05f, cx, cy - r * 0.35f)
+                    cubicTo(cx + r * 0.95f, cy - r * 1.05f, cx + r * 1.45f, cy, cx, cy + r * 0.9f)
+                    close()
+                }
+                canvas.drawPath(hp, if (active) fill else stroke)
+            }
+            MetricKind.VIEWS -> {
+                canvas.drawLine(cx - r * 0.7f, cy + r * 0.8f, cx - r * 0.7f, cy - r * 0.1f, stroke)
+                canvas.drawLine(cx - r * 0.15f, cy + r * 0.8f, cx - r * 0.15f, cy - r * 0.85f, stroke)
+                canvas.drawLine(cx + r * 0.4f, cy + r * 0.8f, cx + r * 0.4f, cy + r * 0.15f, stroke)
+                canvas.drawLine(cx + r * 0.95f, cy + r * 0.8f, cx + r * 0.95f, cy - r * 0.5f, stroke)
+            }
+            MetricKind.BOOKMARK -> {
+                val bp = Path().apply {
+                    moveTo(cx - r * 0.65f, cy - r * 0.9f)
+                    lineTo(cx + r * 0.65f, cy - r * 0.9f)
+                    lineTo(cx + r * 0.65f, cy + r * 0.9f)
+                    lineTo(cx, cy + r * 0.38f)
+                    lineTo(cx - r * 0.65f, cy + r * 0.9f)
+                    close()
+                }
+                canvas.drawPath(bp, if (active) fill else stroke)
+            }
+        }
+    }
 
     private fun drawPostMedia(
         canvas: Canvas,
@@ -747,7 +815,18 @@ object XMockupRenderer {
         if (type == XVerificationType.GOLD) {
             canvas.drawRoundRect(RectF(cx - radius, cy - radius, cx + radius, cy + radius), radius * 0.35f, radius * 0.35f, paint)
         } else {
-            canvas.drawCircle(cx, cy, radius, paint)
+            // Authentic 8-point scalloped X checkmark burst badge
+            val points = 16
+            val burst = Path()
+            for (i in 0 until points) {
+                val angle = (i * 2.0 * Math.PI / points)
+                val r = if (i % 2 == 0) radius * 1.12f else radius * 0.86f
+                val px = cx + (r * cos(angle)).toFloat()
+                val py = cy + (r * sin(angle)).toFloat()
+                if (i == 0) burst.moveTo(px, py) else burst.lineTo(px, py)
+            }
+            burst.close()
+            canvas.drawPath(burst, paint)
         }
         val chk = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE

@@ -29,12 +29,21 @@ class DefaultPlatformDetector : PlatformDetector {
             )
         }
 
+        // Extract URL cleanly if user pasted share-sheet prose containing a link
+        val extractedFromText = com.mediaflow.downloader.platform.instagram.InstagramUrlHandler.extractUrlFromText(trimmed)
+            ?: Regex("""https?://[^\s<>"{}|\\^`]+""", RegexOption.IGNORE_CASE).find(trimmed)
+                ?.value
+                ?.trimEnd('.', ',', ';', ')', ']', '}', '!')
+            ?: trimmed
+
         // Validate basic URL structure
         val uri = try {
-            val formatted = if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-                "https://$trimmed"
+            val formatted = if (!extractedFromText.startsWith("http://", ignoreCase = true) &&
+                !extractedFromText.startsWith("https://", ignoreCase = true)
+            ) {
+                "https://$extractedFromText"
             } else {
-                trimmed
+                extractedFromText
             }
             URI(formatted)
         } catch (e: Exception) {

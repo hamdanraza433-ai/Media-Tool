@@ -90,6 +90,7 @@ object NewsMockupRenderer {
         val badgeBg = state.colors.badgeColorArgb.toInt()
 
         canvas.drawColor(paper)
+        drawNewsprintTexture(canvas, width, height, scale, ink)
         val margin = 38f * scale
         val contentW = width - margin * 2f
         var y = margin
@@ -352,9 +353,16 @@ object NewsMockupRenderer {
         val scrimPaint = Paint().apply { color = Color.argb(225, 12, 16, 26) }
         canvas.drawRect(0f, boxTop - 24f * scale, width.toFloat(), height.toFloat(), scrimPaint)
 
-        // Breaking banner ribbon
+        // Breaking banner ribbon (Broadcast TV angled lower-third style)
         val ribbonH = 54f * scale
-        canvas.drawRect(pad, boxTop, width - pad, boxTop + ribbonH, Paint().apply { color = accent })
+        val ribbonPath = Path().apply {
+            moveTo(pad, boxTop)
+            lineTo(width - pad, boxTop)
+            lineTo(width - pad - 18f * scale, boxTop + ribbonH)
+            lineTo(pad, boxTop + ribbonH)
+            close()
+        }
+        canvas.drawPath(ribbonPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
         canvas.drawText(state.kickerTag.ifBlank { "BREAKING NEWS" }, pad + 20f * scale, boxTop + 37f * scale, TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textSize = 28f * scale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         })
@@ -477,6 +485,25 @@ object NewsMockupRenderer {
             color = Color.WHITE; textSize = 20f * scale; typeface = Typeface.MONOSPACE
         })
         canvas.restore()
+    }
+
+    private fun drawNewsprintTexture(canvas: Canvas, width: Int, height: Int, scale: Float, inkColor: Int) {
+        val grainPaint = Paint().apply {
+            color = Color.argb(10, Color.red(inkColor), Color.green(inkColor), Color.blue(inkColor))
+            strokeWidth = 1.6f * scale
+        }
+        val step = (28f * scale).toInt().coerceAtLeast(14)
+        var y = 0
+        while (y < height) {
+            var x = (y % 2) * (step / 2)
+            while (x < width) {
+                if (((x * 31 + y * 17) % 11) == 0) {
+                    canvas.drawPoint(x.toFloat(), y.toFloat(), grainPaint)
+                }
+                x += step
+            }
+            y += step
+        }
     }
 
     private fun resolveTypeface(family: NewsFontFamily, bold: Boolean): Typeface {

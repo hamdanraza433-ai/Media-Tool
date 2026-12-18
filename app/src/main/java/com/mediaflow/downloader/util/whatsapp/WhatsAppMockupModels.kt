@@ -135,7 +135,8 @@ data class WhatsAppHeaderConfig(
     val followerCountText: String = "1.4M followers",
     val memberListSummary: String = "You, Alex, Sara, Zain",
     val showVideoCall: Boolean = true,
-    val showVoiceCall: Boolean = true
+    val showVoiceCall: Boolean = true,
+    val useClassicTealHeader: Boolean = false
 )
 
 data class WhatsAppMessageItem(
@@ -186,6 +187,8 @@ data class WhatsAppMockupState(
     val wallpaperStyle: WallpaperStyle = WallpaperStyle.PATTERN,
     val solidWallpaperColorArgb: Long = 0xFFEFEAE2L,
     val customWallpaperUri: String? = null,
+    val dateDividerText: String = "Today",
+    val showEncryptionBanner: Boolean = false,
     val systemBar: SystemBarConfig = SystemBarConfig(),
     val header: WhatsAppHeaderConfig = WhatsAppPresets.headerFor(WhatsAppMode.INDIVIDUAL_CHAT),
     val groupMembers: List<GroupMember> = WhatsAppPresets.defaultGroupMembers(),
